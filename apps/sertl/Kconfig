@@ -4,11 +4,12 @@
 #
 
 config TESTLAB_SERTL
-	tristate "sertl: serial port echo test tool"
+	tristate "sertl: serial port test tool"
 	default n
 	---help---
-		Echoes the bytes received on a serial device back to it and
-		prints a PASS/FAIL verdict line.
+		Runs one check on a serial device (echo, VMIN/VTIME reads,
+		input and output modes, tcflush(), O_NONBLOCK I/O, bulk
+		transfers) and prints a PASS/FAIL verdict line.
 
 if TESTLAB_SERTL
 
