@@ -1400,6 +1400,60 @@ QEMU socket chardev the host connects to.
        time, 64 bytes per echo: each configured card port gets its own
        pattern back, an unconfigured one nothing.
 
+``serial`` terminal interface
+-----------------------------
+
+Source: ``ntfc/tests/serial/test_serial_tty.py``. One ``sertl -c
+<check>`` (``apps/sertl``) on the node end of a serial line, the host on
+``/dev/ttyTL1`` (``testenv/modbus-rtu.sh``). Node ends: sim UART
+(``sim-serial``), virtio-serial (``qemu-armv8a-serial``,
+``rv-virt-serial``), 16550 COM2 (``qemu-intel64-serial``). Raw mode
+unless stated otherwise. The output flush, ``O_NONBLOCK`` write and bulk
+tx/duplex tests skip on virtio-serial: QEMU's ``virtconsole`` drops
+output it cannot pass on at once.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_serial_vmin_vtime``
+     - XBD 11.1.7 cases A-D, one ``read()`` each: MIN bytes return at
+       once; the inter-byte timer returns what arrived; MIN=4, TIME=0
+       waits for all 4; MIN=0 returns 0 on timeout and at once with
+       TIME=0; byte count, data and duration match.
+   * - ``test_serial_input_map``
+     - ``a CR b NL c`` from the host reads as mapped by none,
+       ``ICRNL``, ``INLCR``, ``IGNCR``, ``IGNCR`` + ``ICRNL``.
+   * - ``test_serial_output_map``
+     - ``a NL b NL`` reaches the host as ``CR NL`` pairs only with
+       ``OPOST`` + ``ONLCR``; unchanged with ``ONLCR`` alone or none.
+   * - ``test_serial_tcflush_input``
+     - After ``TCIFLUSH`` the next byte read is the one the host sends
+       after the flush.
+   * - ``test_serial_tcflush_output``
+     - Output queue filled to ``EAGAIN``, ``TCOFLUSH``, marker: the host
+       gets an in-order prefix shorter than what was written, then the
+       marker.
+   * - ``test_serial_tcflush_both``
+     - ``TCIOFLUSH``: both of the above.
+   * - ``test_serial_tcflush_invalid``
+     - An unknown selector fails with ``EINVAL``.
+   * - ``test_serial_nonblock_read``
+     - ``O_NONBLOCK`` ``read()`` of an empty queue returns 0 or
+       ``EAGAIN``; with 8 bytes queued it returns them.
+   * - ``test_serial_nonblock_write``
+     - ``O_NONBLOCK`` writes until ``EAGAIN`` while the host does not
+       read: no call takes 500 ms, the host then gets exactly the
+       accepted bytes in order.
+   * - ``test_serial_bulk_tx``
+     - 64 KiB from the node arrive intact and in order.
+   * - ``test_serial_bulk_rx``
+     - 64 KiB from the host at 11520 B/s (115200 baud) arrive intact.
+   * - ``test_serial_bulk_duplex``
+     - 64 KiB each way at once, both sides at 11520 B/s, arrive intact.
+
 ``python`` module
 -----------------
 

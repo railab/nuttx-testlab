@@ -36,6 +36,10 @@ sessions:
     confpath: ntfc/configs/sim/modbus-rtu/config.yaml
     testpath: ntfc/tests/modbus
     resources: [ttyTL0]
+  - name: "sim-serial"
+    confpath: ntfc/configs/sim/serial/config.yaml
+    testpath: ntfc/tests/serial/test_serial_tty.py
+    resources: [ttyTL0]
   - name: "sim-tls"
     confpath: ntfc/configs/sim/tls/config.yaml
     testpath: ntfc/tests/tls

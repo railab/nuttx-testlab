@@ -23,6 +23,10 @@ sessions:
     confpath: ntfc/configs/qemu-armv8a/modbus-rtu/config.yaml
     testpath: ntfc/tests/modbus
     resources: [ttyTL0]
+  - name: "qemu-armv8a-serial"
+    confpath: ntfc/configs/qemu-armv8a/serial/config.yaml
+    testpath: ntfc/tests/serial/test_serial_tty.py
+    resources: [ttyTL0]
   - name: "qemu-armv8a-v9fs"
     confpath: ntfc/configs/qemu-armv8a/v9fs/config.yaml
     testpath: ntfc/tests/fs

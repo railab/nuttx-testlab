@@ -19,6 +19,10 @@ sessions:
     confpath: ntfc/configs/rv-virt/modbus-rtu/config.yaml
     testpath: ntfc/tests/modbus
     resources: [ttyTL0]
+  - name: "rv-virt-serial"
+    confpath: ntfc/configs/rv-virt/serial/config.yaml
+    testpath: ntfc/tests/serial/test_serial_tty.py
+    resources: [ttyTL0]
   - name: "rv-virt-python"
     confpath: ntfc/configs/rv-virt/python/config.yaml
     testpath: ntfc/tests/python
