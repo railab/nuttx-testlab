@@ -1454,6 +1454,36 @@ output it cannot pass on at once.
    * - ``test_serial_bulk_duplex``
      - 64 KiB each way at once, both sides at 11520 B/s, arrive intact.
 
+``serial`` netdev console
+-------------------------
+
+Source: ``ntfc/tests/serial/test_netconsole.py``. NSH runs on the
+netdev console (``CONSOLE_NETDEV``), the node's only console; NTFC
+talks to it over the transport. Sessions:
+``qemu-intel64-netconsole-udp`` (UDP port 55000 on e1000, host
+10.42.0.1) and ``qemu-intel64-netconsole-isotp`` (ISO-TP on kvaser
+``can0``, node TX ID 0x7d0, RX ID 0x7d1).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_netconsole_command``
+     - ``hello`` prints its greeting; ``/dev`` has ``console`` and no
+       ``ttyS`` node.
+   * - ``test_netconsole_long_output``
+     - ``hexdump`` of a 4 KiB zero file (about 18 KB of output): one
+       intact line per 16 bytes, offsets in order, none missing or
+       repeated.
+   * - ``test_netconsole_long_input``
+     - ``echo`` of 100 to 500 characters (several 128-byte input
+       datagrams) prints the argument unchanged.
+   * - ``test_netconsole_ctrl_c``
+     - Ctrl-C stops a program waiting 60 s; the prompt returns within
+       10 s and ``hello`` still runs.
+
 ``python`` module
 -----------------
 
