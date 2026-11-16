@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Template rendered by tools/hw/run.sh (@PORT@ console, @PROBE@ ST-LINK serial).
+# Flashed with STM32CubeProgrammer.
+
+config:
+  cwd: './external'
+  build_dir: './build/hw/nucleo-f439zi/hw-net1'
+
+product:
+  name: "nucleo-f439zi-hw-net1"
+  cores:
+    core0:
+      name: 'main'
+      device: 'serial'
+      exec_path: '@PORT@'
+      exec_args: '115200,n,8,1'
+      boot_timeout: 30
+      defconfig: '../../boards/arm/stm32f4/nucleo-f429zi/configs/hw-net1'
+      flash: 'STM32_Programmer_CLI -c port=SWD sn=@PROBE@ mode=UR -d $IMAGE_BIN 0x08000000 -v -rst'
+      reboot: 'STM32_Programmer_CLI -c port=SWD sn=@PROBE@ mode=UR -rst'

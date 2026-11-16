@@ -12,3 +12,7 @@ sessions:
     confpath: ntfc/configs/hw/stm32h573i-dk/hw-rig1/config.yaml.in
     testpath: ntfc/tests
     modules: "Testlab_Hw"
+  - name: "stm32h573i-dk-hw-net1"
+    confpath: ntfc/configs/hw/stm32h573i-dk/hw-net1/config.yaml.in
+    testpath: ntfc/tests/hw/test_hw_eth.py
+    modules: "Testlab_Hw"

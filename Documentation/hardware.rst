@@ -164,3 +164,17 @@ stm32h573i-dk
 Console USART1 (PA9/PA10, ST-LINK VCP). RTC ``/dev/rtc0`` clocked from
 the LSE (``STM32_RTC``, ``RTC_ALARM`` with alarms A and B,
 ``RTC_PERIODIC``).
+
+Ethernet sessions
+-----------------
+
+Defconfig ``hw-net1``: upstream ``netnsh`` + ``netutils/iperf``,
+``NET_ETH_PKTSIZE=1514``, ``NET_STATISTICS``, NSH ``ifup``/``ifdown``.
+The board Ethernet port is on the host LAN; the board gets its address
+by DHCP and the host address is the one on the route to the board.
+Session names are ``<board>-hw-net1``:
+
+- ``nucleo-f439zi-hw-net1``: board ``nucleo-f429zi`` (STM32F429ZI
+  configuration, the F439ZI is the same chip with the crypto processor),
+  console USART3 (ST-LINK VCP), LAN8742A PHY.
+- ``stm32h573i-dk-hw-net1``: console USART1 (ST-LINK VCP), LAN8742A PHY.
