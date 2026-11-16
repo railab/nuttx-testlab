@@ -2558,6 +2558,25 @@ Tests without entries run on every board.
    * - ``test_hw_clock_accuracy``
      - The board ``CLOCK_MONOTONIC`` time between two newlines that the
        host sends 20 s apart is within 2 % of the host time.
+   * - ``test_hw_eth_console_under_load``
+     - 300 ``echo`` replies on the console are intact while the host
+       floods the board with UDP.
+   * - ``test_hw_eth_ifdown_ifup``
+     - 5 ``ifdown``/``ifup`` cycles: the board answers pings after each,
+       and the free IOBs (``/proc/iobinfo``) are the same after the cycles.
+   * - ``test_hw_eth_ping_burst``
+     - 500 host pings 10 ms apart (56 and 1472 bytes), no loss.
+   * - ``test_hw_eth_ping_sizes``
+     - Host pings of every payload size 1..1472 with two patterns, no
+       loss and no wrong data in the replies.
+   * - ``test_hw_eth_tcp_throughput``
+     - Median of 3 board iperf runs, board to host and host to board,
+       is not below the board floor (``FLOORS``).
+   * - ``test_hw_eth_udp_lossless``
+     - Host UDP at 15 Mbit/s for 5 s: the board receives at least 99 %.
+   * - ``test_hw_eth_udp_overload``
+     - Host UDP at 50 Mbit/s: the board rate is not below the board floor
+       and the board answers pings after it.
    * - ``test_hw_oneshot_delay``
      - Per entry (``<dev> <us>``, 0 = half the maximum delay): the delay
        fires, early by at most 1 tick, late by at most 2 ticks + 2 ms
@@ -2632,3 +2651,6 @@ Sessions of the ``hw`` module (``modules: Testlab_Hw``, defconfig
      - ``/dev/timer2``, ``/dev/timer7``, ``/dev/lptimer1``, ``/dev/lptimer3``, ``/dev/lptimer5``, ``/dev/oneshot6``, ``/dev/lponeshot2``, ``/dev/lponeshot4``, ``/dev/random``
    * - ``stm32h573i-dk-hw-rig1``
      - ``/dev/rtc0``
+
+Ethernet sessions (the Ethernet tests above, defconfig ``configs/hw-net1``
+of the board): ``nucleo-f439zi-hw-net1``, ``stm32h573i-dk-hw-net1``.
