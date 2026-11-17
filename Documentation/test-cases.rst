@@ -912,6 +912,26 @@ the host and reach the host itself. Expectations cite RFC 8200, RFC
        the echo: node0 sends nothing, also no retransmission, for twice
        ``CONFIG_NET_TCP_RTO``; node0 still pings.
 
+``tcp`` module
+---------------
+
+Source: ``ntfc/tests/tcp/test_tcp_streams.py``. One node on bridge
+``tl-br0`` with unbuffered TCP and a pool of 100 IOBs of 196 bytes
+(``IOB_THROTTLE=8``). Session: ``sim-tcp-pool``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_tcp_concurrent_streams``
+     - 4 host connections to ``nettl -s -C 4`` each send 256 KiB in
+       random writes of 1-4096 bytes while reading the echo: all bytes
+       echoed intact within 20 s idle per socket; ``nettl: PASS``.
+       Strict xfail on master: the streams stall when the IOB pool runs
+       out.
+
 ``can`` module
 ---------------
 

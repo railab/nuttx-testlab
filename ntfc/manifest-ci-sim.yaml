@@ -16,6 +16,10 @@ sessions:
     confpath: ntfc/configs/sim/ip-pair/config.yaml
     testpath: ntfc/tests/tcplocal
     resources: [tl-br0]
+  - name: "sim-tcp-pool"
+    confpath: ntfc/configs/sim/tcp-pool/config.yaml
+    testpath: ntfc/tests/tcp
+    resources: [tl-br0]
   - name: "sim-can-bus"
     confpath: ntfc/configs/sim/can-bus/config.yaml
     testpath: ntfc/tests/can
