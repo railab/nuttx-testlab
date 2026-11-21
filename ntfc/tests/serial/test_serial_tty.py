@@ -72,11 +72,6 @@ VTIME_BUG = (
     "data instead of returning 0 (case D)"
 )
 
-IGNCR_BUG = (
-    "drivers/serial/serial.c uart_read(): ICRNL maps CR to NL before the "
-    "IGNCR check, so CR is not ignored when both are set"
-)
-
 TCFLSH_BUG = (
     "drivers/serial/serial.c uart_ioctl(): TCFLSH returns 0 for any "
     "selector, never EINVAL"
@@ -398,19 +393,7 @@ INPUT_CASES = {
 }
 
 
-@pytest.mark.parametrize(
-    "flags",
-    [
-        (
-            pytest.param(
-                flags, marks=pytest.mark.xfail(strict=True, reason=IGNCR_BUG)
-            )
-            if flags == "igncr,icrnl"
-            else flags
-        )
-        for flags in INPUT_CASES
-    ],
-)
+@pytest.mark.parametrize("flags", list(INPUT_CASES))
 def test_serial_input_map(flags: str) -> None:
     """CR and NL on input are mapped as the input modes say (XBD 11.2.2).
 
