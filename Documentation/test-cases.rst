@@ -1483,6 +1483,63 @@ talks to it over the transport. Session:
      - Ctrl-C stops a program waiting 60 s; the prompt returns within
        10 s and ``hello`` still runs.
 
+``usb`` module
+--------------
+
+Source: ``ntfc/tests/usb/test_usb_xhci.py``. USB host stack on QEMU
+``qemu-xhci`` (architecture page, USB host section),
+sessions ``qemu-intel64-usb-xhci`` and ``qemu-armv8a-usb-xhci``.
+Expectations from USB 2.0 (9.1.1, 11.23.2.1), xHCI 1.2 (4.3), USB MSC
+BOT 1.0 with SBC-3 READ CAPACITY(10)/READ(10)/WRITE(10), HID 1.11
+boot reports with the HID Usage Tables keyboard page, and NuttX
+``keyboard.h`` / ``HIDMOUSE_XSCALE`` for the reported events.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_usb_cold_plug_nodes``
+     - Keyboard, mouse and FT232R on root ports at boot give
+       ``/dev/kbda``, ``/dev/mouse0`` and ``/dev/ttyUSB0``.
+   * - ``test_usb_msc_capacity``
+     - A hotplugged 6 MiB disk with 512- or 4096-byte logical blocks:
+       ``stat()`` and ``fstat()`` of ``/dev/sd<x>`` give 6 MiB; the
+       node goes away on unplug.
+   * - ``test_usb_msc_read``
+     - On a root port (SuperSpeed) and behind the hub (full speed),
+       ``usbtl blk r`` reads the host-written pattern at aligned and
+       unaligned offsets, across 64 KiB and up to 1 MiB per run.
+   * - ``test_usb_msc_write``
+     - On both ports, 300000 bytes written at an unaligned offset are
+       in the image after unplug; all other bytes are unchanged.
+   * - ``test_usb_msc_fat_persist``
+     - ``mkfatfs``, a pattern file written and unmounted; the image has
+       the boot sector signature; replugged on the hub, the file reads
+       back unchanged.
+   * - ``test_usb_msc_hotplug_cycles``
+     - Five plug/unplug cycles: each gives one new ``/dev/sd<x>`` that
+       reads the pattern, each unplug removes it.
+   * - ``test_usb_kbd_events``
+     - Typing ``a`` and Shift+``b`` gives press/release of ``'a'``
+       then of ``'B'``.
+   * - ``test_usb_mouse_reports``
+     - Left button press/release gives button 1 down then up at the
+       same position; a (+40, +30) move moves the position by (40, 30).
+   * - ``test_usb_ft232r_echo``
+     - ``sertl`` echoes 512 bytes on ``/dev/ttyUSB0`` sent over QEMU's
+       ``usb-serial`` chardev, 32 bytes per echo, unchanged.
+   * - ``test_usb_hid_root_unplug``
+     - A keyboard or mouse plugged into a root port gets a node that
+       goes away on unplug.
+   * - ``test_usb_hub_kbd_hotplug``
+     - A keyboard plugged in behind the hub gets a new node that
+       delivers the events of ``test_usb_kbd_events`` and goes away
+       on unplug.
+   * - ``test_usb_hub_8_ports``
+     - A disk on port 1 of an 8-port hub gets a ``/dev/sd<x>`` node.
+
 ``python`` module
 -----------------
 

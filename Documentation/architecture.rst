@@ -804,6 +804,9 @@ targets also have ``<target>-router``
 ``qemu-armv8a`` also has ``qemu-armv8a-rpmsg`` (``ntfc/tests/rpmsg``),
 see `RPMSG pair (rpmsg)`_.
 
+``qemu-armv8a`` and ``qemu-intel64`` have ``<target>-usb-xhci``
+(``ntfc/tests/usb``), see `USB host (usb-xhci)`_.
+
 Host network (ip-pair)
 ----------------------
 
@@ -1219,6 +1222,23 @@ The SPI device model is not in Ubuntu 24.04's QEMU 8.2: the
 The ``virtio-gpio`` defconfigs enable ``IOEXPANDER_DUMMY``, the only
 driver without hardware that selects ``IOEXPANDER_INT_ENABLE``, which
 the virtio GPIO driver needs for line interrupts.
+
+USB host (usb-xhci)
+-------------------
+
+QEMU ``qemu-xhci`` (``p2=8,p3=8``) with the NuttX xHCI PCI driver
+(``USBHOST_XHCI_PCI``, needs MSI-X: ``ARM64_GICV2M`` on
+``qemu-armv8a``). Root ports 1-4 hold ``usb-kbd``, ``usb-mouse``,
+``usb-serial`` (FTDI, chardev ``/tmp/tl-usbser0.sock``) and a 4-port
+``usb-hub``; ports 5-8 and the hub ports are free. Tests plug and
+unplug devices over QMP (``/tmp/tl-usb-qmp.sock``, helper
+``ntfc/tests/_qmp.py``) and inject input with ``input-send-event``.
+Disks are ``usb-storage`` on raw images under ``build/usb``, written
+and checked by the host. Defconfigs
+``boards/<arch>/<chip>/<board>/configs/usb-xhci``: ``USBHOST_HUB``,
+``USBHOST_MSC``, ``USBHOST_HIDKBD``, ``USBHOST_HIDMOUSE``,
+``USBHOST_FT232R``, ``FS_FAT``, ``SCHED_LPNTHREADS=2``, ``fstl``,
+``sertl``, ``usbtl``.
 
 Hardware sessions
 -----------------

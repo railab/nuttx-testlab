@@ -84,3 +84,6 @@ sessions:
   - name: "qemu-armv8a-virtio-rpmb"
     confpath: ntfc/configs/qemu-armv8a/virtio-rpmb/config.yaml
     testpath: ntfc/tests/rpmb
+  - name: "qemu-armv8a-usb-xhci"
+    confpath: ntfc/configs/qemu-armv8a/usb-xhci/config.yaml
+    testpath: ntfc/tests/usb
