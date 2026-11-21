@@ -40,6 +40,22 @@ pytestmark = pytest.mark.dep_config("CONFIG_CONSOLE_NETDEV")
 
 PROMPT = r"nsh> "
 
+LOCK_BUG = (
+    "drivers/serial/serial.c uart_writev() and uart_readv() call "
+    "uart_dmatxavail() and uart_dmarxfree() with uart_spinlock() held; "
+    "netdev_console_dmasend() and netdev_console_dmareceive() "
+    "(drivers/serial/netdev_console.c) then call psock_send(), "
+    "psock_recv() and nxsig_sleep(), which can sleep: on SMP the console "
+    "stops in the middle of long output or input"
+)
+
+INTR_BUG = (
+    "drivers/serial/netdev_console.c netdev_console_poll(): a received "
+    "datagram only wakes a reader, it is pulled (and INTR recognized) only "
+    "from uart_readv(); while the foreground program does not read the "
+    "console, Ctrl-C stays in the socket and no SIGINT is sent"
+)
+
 #: File dumped by the long output test, bytes (16 per hexdump line).
 DUMP_FILE = "/tmp/nc.bin"
 DUMP_SIZE = 4096
@@ -127,12 +143,15 @@ def test_netconsole_command() -> None:
     assert not [w for w in words if w.startswith("ttyS")], words
 
 
+@pytest.mark.xfail(strict=True, reason=LOCK_BUG)
 def test_netconsole_long_output() -> None:
     """Output much larger than one datagram arrives complete and in order.
 
-    ``hexdump`` of a 4 KiB zero file prints about 18 KB, many times
-    ``CONSOLE_NETDEV_TXBUFSIZE``.  PASS: one intact line for every 16
-    bytes of the file, offsets in order, none missing or repeated.
+    POSIX write(): "If the O_NONBLOCK flag is clear, a write request may
+    cause the thread to block, but on normal completion it shall return
+    nbyte."  ``hexdump`` of a 4 KiB zero file prints about 18 KB, many
+    times ``CONSOLE_NETDEV_TXBUFSIZE``.  PASS: one intact line for every
+    16 bytes of the file, offsets in order, none missing or repeated.
     """
     _run(f"dd if=/dev/zero of={DUMP_FILE} bs=512 count={DUMP_SIZE // 512}")
     out = _run(f"hexdump {DUMP_FILE}", timeout=120)
@@ -140,13 +159,30 @@ def test_netconsole_long_output() -> None:
     _run(f"rm {DUMP_FILE}")
 
 
-@pytest.mark.parametrize("length", [100, 127, 128, 129, 255, 256, 257, 500])
+@pytest.mark.parametrize(
+    "length",
+    [
+        100,
+        127,
+        128,
+        129,
+        255,
+        256,
+        257,
+        pytest.param(
+            500, marks=pytest.mark.xfail(strict=True, reason=LOCK_BUG)
+        ),
+    ],
+)
 def test_netconsole_long_input(length: int) -> None:
     """A command line longer than one input datagram is read complete.
 
-    NTFC splits the line into 128-byte datagrams; a 500-byte line is
-    four datagrams, twice ``CONSOLE_NETDEV_RXBUFSIZE``.  PASS: ``echo``
-    prints the whole argument, unchanged.
+    POSIX XBD 11.1.5: "Each terminal device file has an input queue
+    associated with it, into which incoming data is stored by the system
+    before being read by a process."  NTFC splits the line into 128-byte
+    datagrams; a 500-byte line is four datagrams, twice
+    ``CONSOLE_NETDEV_RXBUFSIZE``.  PASS: ``echo`` prints the whole
+    argument, unchanged.
     """
     cmd = "echo " + _payload(length)
     if len(cmd) >= _line_max():
@@ -165,8 +201,14 @@ def _blocking_cmd() -> str:
     return "nettl -s -u -p 5300 -t 60"
 
 
+@pytest.mark.xfail(strict=True, reason=INTR_BUG)
 def test_netconsole_ctrl_c() -> None:
     """Ctrl-C on the netdev console stops the foreground program.
+
+    POSIX XBD 11.1.9: "INTR Special character on input, which is
+    recognized if the ISIG flag is set.  Generates a SIGINT signal which
+    is sent to all processes in the foreground process group for which
+    the terminal is the controlling terminal."
 
     PASS: after Ctrl-C the prompt comes back within 10 s (the program
     would wait 60 s) and the console still runs commands.
