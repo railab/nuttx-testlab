@@ -1,0 +1,32 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_USBTL
+	tristate "usbtl: USB host class device test tool"
+	default n
+	---help---
+		Pattern I/O on a block device at a byte offset, and readers
+		for keyboard events and mouse reports.  Each run prints one
+		PASS/FAIL verdict line.
+
+if TESTLAB_USBTL
+
+config TESTLAB_USBTL_PROGNAME
+	string "Program name"
+	default "usbtl"
+
+config TESTLAB_USBTL_PRIORITY
+	int "usbtl task priority"
+	default 100
+
+config TESTLAB_USBTL_STACKSIZE
+	int "usbtl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+config TESTLAB_USBTL_BUFSIZE
+	int "usbtl default block I/O buffer size"
+	default 65536
+
+endif

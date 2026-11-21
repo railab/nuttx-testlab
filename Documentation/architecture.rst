@@ -445,6 +445,26 @@ X.509 and PEM parsing) is an Mbed TLS client/server::
 - Verdict: ``sertl: PASS|FAIL dev=<dev> rx=<n>``; exit 0 on PASS.
   ``sertl: FAIL dev=<dev> termios errno=<n>`` if raw mode cannot be set.
 
+``apps/usbtl``
+~~~~~~~~~~~~~~
+
+``usbtl`` (``CONFIG_TESTLAB_USBTL``) drives USB host class devices::
+
+   usbtl blk <dev> <r|w> <offset> <len> [-s seed] [-b size]
+   usbtl size <dev>
+   usbtl kbd <dev> <n> [-t sec]
+   usbtl mouse <dev> <n> [-t sec]
+
+- ``blk``: writes or checks the ``fstl`` pattern at a byte offset of a
+  block device (the word at device offset ``w`` holds
+  ``w ^ seed * 0x9e3779b9``), ``-b`` bytes per call (default 65536).
+- ``size``: ``stat()`` and ``fstat()`` size of ``<dev>``.
+- ``kbd`` / ``mouse``: print ``usbtl: ready <check> dev=<dev>``, then one
+  line per keyboard event (``type=`` ``code=``) or mouse report
+  (``buttons=`` ``x=`` ``y=`` ``wheel=``) until ``<n>`` arrived or
+  ``-t`` s (default 10) passed.
+- Verdict: ``usbtl: PASS|FAIL <check> dev=<dev> ...``; exit 0 on PASS.
+
 ``apps/ptptl``
 ~~~~~~~~~~~~~~
 
