@@ -1459,10 +1459,9 @@ output it cannot pass on at once.
 
 Source: ``ntfc/tests/serial/test_netconsole.py``. NSH runs on the
 netdev console (``CONSOLE_NETDEV``), the node's only console; NTFC
-talks to it over the transport. Sessions:
+talks to it over the transport. Session:
 ``qemu-intel64-netconsole-udp`` (UDP port 55000 on e1000, host
-10.42.0.1) and ``qemu-intel64-netconsole-isotp`` (ISO-TP on kvaser
-``can0``, node TX ID 0x7d0, RX ID 0x7d1).
+10.42.0.1).
 
 .. list-table::
    :header-rows: 1
