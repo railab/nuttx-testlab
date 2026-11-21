@@ -929,8 +929,6 @@ Source: ``ntfc/tests/tcp/test_tcp_streams.py``. One node on bridge
      - 4 host connections to ``nettl -s -C 4`` each send 256 KiB in
        random writes of 1-4096 bytes while reading the echo: all bytes
        echoed intact within 20 s idle per socket; ``nettl: PASS``.
-       Strict xfail on master: the streams stall when the IOB pool runs
-       out.
 
 ``can`` module
 ---------------

@@ -34,12 +34,6 @@ pytestmark = [
 
 SERVER_VERDICT_RE = r"nettl: (PASS|FAIL) rx=\d+ err=\d+[\r\n]"
 
-POOL_STALL_BUG = (
-    "net/tcp: with the IOB pool exhausted, read-ahead takes the throttled "
-    "IOBs, an ACK in a dropped segment is lost, the shrunk window rejects "
-    "the peer's ACKs and unbuffered send() fails with ENOMEM: streams stall"
-)
-
 
 def _core() -> Any:
     """Return the NTFC core handler of node 0.
@@ -91,9 +85,16 @@ def _echo_stream(port: int, size: int, seed: int) -> Tuple[bool, str]:
     return got == size and not err, f"seed {seed}: got {got} {err}"
 
 
-@pytest.mark.xfail(strict=True, reason=POOL_STALL_BUG)
 def test_tcp_concurrent_streams() -> None:
-    """4 connections echo 256 KiB each, sending and receiving at once."""
+    """4 connections echo 256 KiB each, sending and receiving at once.
+
+    RFC 9293, 2.2: "TCP provides a reliable, in-order, byte-stream
+    service to applications."  POSIX send(): "If space is not available
+    at the sending socket to hold the message to be transmitted, and the
+    socket file descriptor does not have O_NONBLOCK set, send() shall
+    block until space is available."  A short buffer pool may slow the
+    streams but must not lose or stall them.
+    """
     conns, size, port = 4, 256 << 10, 5260
     ret = _core().sendCommand(
         f"nettl -s -C {conns} -p {port} -t 30 &", "listening", timeout=10
