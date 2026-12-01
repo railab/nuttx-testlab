@@ -27,7 +27,7 @@ from typing import Any
 
 import pytest
 from _host_services import DnsServer, HttpServer, SntpServer, TftpServer
-from _net_common import ACCEPT_ADDR_BUG, HOST_IP, NODE_IPS, pattern
+from _net_common import HOST_IP, NODE_IPS, pattern
 
 pytestmark = [
     pytest.mark.dep_config("CONFIG_NET_TCP", "CONFIG_NET_UDP"),
@@ -181,9 +181,6 @@ def test_host_telnet_to_node() -> None:
 
     The output line must end with CR LF, the telnet end of line (RFC 854).
     """
-    if _core().conf.kv_check("CONFIG_BUILD_KERNEL"):
-        # The accept fault panics the node, so this cannot be an xfail.
-        pytest.skip(ACCEPT_ADDR_BUG)
     assert _core().sendCommand("telnetd &", timeout=10) == 0
     with socket.create_connection((NODE_IPS[NODE], 23), timeout=10) as s:
         _telnet_read_until(s, b"nsh>")
