@@ -102,12 +102,18 @@ struct nettl_args_s
   bool        peerclosed;
   bool        iovcheck;
   bool        msgsize;
+  bool        refused;
   bool        sink;
   int         rate;
   int         rcvbuf;
   FAR uint8_t *txbuf;
   FAR uint8_t *rxbuf;
   FAR char   *bindcase;
+  FAR char   *dnsname;
+  FAR char   *dnsaddr;
+  FAR char   *dnsserver;
+  FAR char   *pktcase;
+  FAR char   *pktif;
 };
 
 /****************************************************************************
@@ -1511,6 +1517,62 @@ static int nettl_msgsize(FAR const struct nettl_args_s *args)
   return pass ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
+/****************************************************************************
+ * Name: nettl_udp_refused
+ *
+ * Description:
+ *   A datagram of a connected UDP socket to a port without a receiver
+ *   makes the peer answer with an ICMP Port Unreachable message.  RFC
+ *   1122 4.1.3.3: "UDP MUST pass to the application layer all ICMP error
+ *   messages that it receives from the IP layer."  The error is
+ *   ECONNREFUSED (Linux udp(7): "No receiver was associated with the
+ *   destination address.  This might be caused by a previous packet sent
+ *   over the socket."), returned by the recv() or by the send() that
+ *   follows the datagram.
+ *
+ ****************************************************************************/
+
+static int nettl_udp_refused(FAR const struct nettl_args_s *args)
+{
+  struct sockaddr_storage sa;
+  socklen_t salen;
+  ssize_t first;
+  ssize_t ret;
+  bool pass;
+  int rcverr;
+  int snderr;
+  int sd;
+
+  sd = nettl_socket(args, &sa, &salen);
+  if (sd < 0 || nettl_settimeout(sd, args->timeout) < 0 ||
+      connect(sd, (FAR struct sockaddr *)&sa, salen) < 0)
+    {
+      printf("nettl: socket or connect failed %d\n", errno);
+      printf("nettl: FAIL tx=0 rx=0 lost=0 err=1\n");
+      if (sd >= 0)
+        {
+          close(sd);
+        }
+
+      return EXIT_FAILURE;
+    }
+
+  nettl_put32(args->txbuf, 0);
+  nettl_fill(args->txbuf + NETTL_UDP_HDR, 0, args->len);
+  first  = send(sd, args->txbuf, args->len + NETTL_UDP_HDR, 0);
+  ret    = recv(sd, args->rxbuf, NETTL_IOBUFSIZE, 0);
+  rcverr = ret < 0 ? errno : 0;
+  ret    = send(sd, args->txbuf, args->len + NETTL_UDP_HDR, 0);
+  snderr = ret < 0 ? errno : 0;
+  close(sd);
+
+  pass = first > 0 && (rcverr == ECONNREFUSED || snderr == ECONNREFUSED);
+  printf("nettl: %s tx=%d rx=0 lost=0 err=%d recv=%d send=%d\n",
+         pass ? "PASS" : "FAIL", first > 0 ? 1 : 0, pass ? 0 : 1, rcverr,
+         snderr);
+  return pass ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
 /* Send args->count datagrams, each one once, and wait for the echo of
  * each before sending the next.  An echo that does not arrive within the
  * receive timeout is lost; a failed sendto() or recv() and any datagram
@@ -1613,8 +1675,8 @@ static void nettl_usage(FAR const char *progname)
          "[-l len] [-t sec] [-w] [-D sec] [-L n [-E]] [-C n] "
          "[-S [-R bytes]]\n", progname);
   printf("       %s -c addr [-6] [-u] [-p port] [-n count] [-l len] "
-         "[-t sec] [-k idle [-P]] [-r pps] [-d] [-N] [-X] [-I] [-M]\n",
-         progname);
+         "[-t sec] [-k idle [-P]] [-r pps] [-d] [-N] [-X] [-I] [-M] "
+         "[-x]\n", progname);
   printf("       %s -B ifname\n", progname);
 #ifdef CONFIG_NET_VSOCK
   printf("       %s -V -s [-A] [-p port] [-n count] [-t sec] [-w]\n",
@@ -1623,6 +1685,13 @@ static void nettl_usage(FAR const char *progname)
          progname);
 #endif
   printf("       %s -b case [-c addr] [-6] [-p port]\n", progname);
+#ifdef CONFIG_NETDB_DNSCLIENT
+  printf("       %s -q name [-a nameserver]\n", progname);
+  printf("       %s -Q addr\n", progname);
+#endif
+#ifdef CONFIG_NET_PKT
+  printf("       %s -K case -i ifname [-t sec]\n", progname);
+#endif
 }
 
 /* Run the selected mode; the I/O buffers belong to this run, so two
@@ -1660,6 +1729,11 @@ static int nettl_run(FAR struct nettl_args_s *args)
           return nettl_msgsize(args);
         }
 
+      if (args->refused)
+        {
+          return nettl_udp_refused(args);
+        }
+
       return args->flood ? nettl_udp_flood(args) : nettl_udp_client(args);
     }
 
@@ -1688,7 +1762,8 @@ int main(int argc, FAR char *argv[])
   args.timeout = NETTL_TIMEOUT;
 
   while ((opt = getopt(argc, argv,
-                       "sc:6uUg:p:n:l:t:wD:L:EC:k:Pr:dNXSR:IMB:VAb:"))
+                       "sc:6uUg:p:n:l:t:wD:L:EC:k:Pr:dNXSR:IMB:VAb:xq:Q:a:"
+                       "K:i:"))
          != ERROR)
     {
       unsigned long val;
@@ -1781,6 +1856,28 @@ int main(int argc, FAR char *argv[])
           case 'M':
             args.msgsize = true;
             break;
+          case 'x':
+            args.refused = true;
+            break;
+#ifdef CONFIG_NETDB_DNSCLIENT
+          case 'q':
+            args.dnsname = optarg;
+            break;
+          case 'Q':
+            args.dnsaddr = optarg;
+            break;
+          case 'a':
+            args.dnsserver = optarg;
+            break;
+#endif
+#ifdef CONFIG_NET_PKT
+          case 'K':
+            args.pktcase = optarg;
+            break;
+          case 'i':
+            args.pktif = optarg;
+            break;
+#endif
           case 'S':
             args.sink = true;
             break;
@@ -1885,6 +1982,42 @@ int main(int argc, FAR char *argv[])
     }
 #endif
 
+#ifdef CONFIG_NETDB_DNSCLIENT
+  /* -q and -Q are modes of their own, -a is a -q option */
+
+  if (args.dnsname != NULL || args.dnsaddr != NULL ||
+      args.dnsserver != NULL)
+    {
+      if (args.server || args.addr != NULL ||
+          (args.dnsname != NULL) == (args.dnsaddr != NULL) ||
+          (args.dnsserver != NULL && args.dnsname == NULL))
+        {
+          nettl_usage(argv[0]);
+          return EXIT_FAILURE;
+        }
+
+      return args.dnsname != NULL ?
+             nettl_dns_lookup(args.dnsname, args.dnsserver) :
+             nettl_dns_reverse(args.dnsaddr);
+    }
+#endif
+
+#ifdef CONFIG_NET_PKT
+  /* -K is a mode of its own, -i gives the device it uses */
+
+  if (args.pktcase != NULL || args.pktif != NULL)
+    {
+      if (args.server || args.addr != NULL || args.pktcase == NULL ||
+          args.pktif == NULL)
+        {
+          nettl_usage(argv[0]);
+          return EXIT_FAILURE;
+        }
+
+      return nettl_pkt_check(args.pktcase, args.pktif, args.timeout);
+    }
+#endif
+
   if (args.server == (args.addr != NULL))
     {
       nettl_usage(argv[0]);
@@ -1935,8 +2068,8 @@ int main(int argc, FAR char *argv[])
       return EXIT_FAILURE;
     }
 
-  /* -r is a UDP client option, -d, -N and -X are TCP client options; -S
-   * is a UDP server option without -L, -R needs -S.
+  /* -r and -x are UDP client options, -d, -N and -X are TCP client
+   * options; -S is a UDP server option without -L, -R needs -S.
    */
 
   if ((args.flood && (args.server || !args.udp)) ||
@@ -1945,6 +2078,7 @@ int main(int argc, FAR char *argv[])
       (args.peerclosed && (args.server || args.udp)) ||
       (args.iovcheck && (args.server || !args.udp)) ||
       (args.msgsize && (args.server || !args.udp)) ||
+      (args.refused && (args.server || !args.udp)) ||
       (args.sink && (!args.server || !args.udp || args.reuse > 0)) ||
       (args.rcvbuf > 0 && !args.sink))
     {

@@ -22,6 +22,12 @@ if(CONFIG_TESTLAB_NETTL)
   if(CONFIG_NET_IPv4 AND CONFIG_NET_IPv6)
     list(APPEND SRCS nettl_bind.c)
   endif()
+  if(CONFIG_NETDB_DNSCLIENT)
+    list(APPEND SRCS nettl_dns.c)
+  endif()
+  if(CONFIG_NET_PKT)
+    list(APPEND SRCS nettl_pkt.c)
+  endif()
   nuttx_add_application(
     NAME
     ${CONFIG_TESTLAB_NETTL_PROGNAME}

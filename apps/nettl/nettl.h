@@ -38,4 +38,14 @@
 int nettl_bind_check(FAR const char *name, FAR const char *addr,
                      bool ipv6, uint16_t port);
 
+/* Name resolution checks, nettl_dns.c */
+
+int nettl_dns_lookup(FAR const char *name, FAR const char *ns);
+int nettl_dns_reverse(FAR const char *addr);
+
+/* Raw packet socket checks, nettl_pkt.c */
+
+int nettl_pkt_check(FAR const char *name, FAR const char *ifname,
+                    int timeout);
+
 #endif /* __APPS_NETTL_NETTL_H */
