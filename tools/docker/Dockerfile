@@ -67,6 +67,7 @@ RUN apt-get update \
         can-utils \
         cmake \
         curl \
+        dosfstools \
         flex \
         g++-14 \
         gcc-14 \
@@ -83,6 +84,7 @@ RUN apt-get update \
         make \
         mosquitto \
         mosquitto-clients \
+        mtools \
         ninja-build \
         pkg-config \
         python-is-python3 \
