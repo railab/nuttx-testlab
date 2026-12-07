@@ -45,6 +45,16 @@ answer to a well-formed message, that answer is checked too.
   window > 0 is acceptable if "RCV.NXT =< SEG.SEQ < RCV.NXT+RCV.WND";
   "If an incoming segment is not acceptable, an acknowledgment should
   be sent in reply".
+- RFC 4987, 3.4: "Once the entire backlog is exhausted, some
+  implementations allow incoming SYNs to overwrite the oldest half-open
+  TCB entry."  RFC 9293, 3.10.8: "For any state if the user timeout
+  expires, flush all queues, ... delete the TCB, enter the CLOSED
+  state, and return."
+- RFC 1122, 4.2.2.13: "if new data is received after CLOSE is called,
+  its TCP SHOULD send a RST to show that data was lost."
+- RFC 9293, 3.10.7.4, TIME-WAIT: "The only thing that can arrive in
+  this state is a retransmission of the remote FIN.  Acknowledge it,
+  and restart the 2 MSL timeout."
 """
 
 import re
@@ -55,7 +65,17 @@ import time
 from typing import Any, Callable, List, NamedTuple, Optional, Tuple
 
 import pytest
-from _net_common import HOST_IP, HOST_IP6, NODE_IP6S, NODE_IPS, pattern
+from _host_services import TcpEchoServer
+from _net_common import (
+    HOST_IP,
+    HOST_IP6,
+    NODE_IP6S,
+    NODE_IPS,
+    VERDICT_RE,
+    host_tcp_echo_check,
+    pattern,
+    track_server,
+)
 
 pytestmark = [
     pytest.mark.dep_config("CONFIG_NET_IPv6", "CONFIG_NET_UDP"),
@@ -571,6 +591,7 @@ ETH_P_ARP = 0x0806
 SOL_PACKET = 263
 PACKET_ADD_MEMBERSHIP = 1
 PACKET_MR_PROMISC = 1
+TCP_FIN = 0x01
 TCP_SYN = 0x02
 TCP_RST = 0x04
 TCP_PSH = 0x08
@@ -589,6 +610,8 @@ class Segment(NamedTuple):
     ack: int
     win: int
     length: int
+    dst: str
+    port: int
 
 
 class TcpPeer:
@@ -598,12 +621,30 @@ class TcpPeer:
     answers the node's ARP requests itself.
     """
 
-    def __init__(self, node_mac: bytes) -> None:
+    def __init__(
+        self,
+        node_mac: bytes,
+        port: int = TCP_PORT,
+        sport: int = TCP_PORT + 1,
+        ips: Tuple[str, ...] = (TCP_PEER_IP,),
+        ports: Tuple[int, ...] = (),
+    ) -> None:
         """Open a promiscuous capture socket on the bridge.
 
         :param node_mac: MAC address of node0
+        :param port: node0 port of the connection
+        :param sport: peer port of the connection
+        :param ips: peer addresses: ARP is answered and segments are
+         captured for each of them, the first is the source of
+         :meth:`send`
+        :param ports: node0 ports whose segments are captured, ``port``
+         when empty
         """
         self._node_mac = node_mac
+        self.port = port
+        self.sport = sport
+        self._ips = ips
+        self._ports = ports or (port,)
         self._sock = socket.socket(
             socket.AF_PACKET, socket.SOCK_RAW, socket.htons(0x0003)
         )
@@ -619,7 +660,12 @@ class TcpPeer:
         self._sock.close()
 
     def send(
-        self, seq: int, ack: int, flags: int, payload: bytes = b""
+        self,
+        seq: int,
+        ack: int,
+        flags: int,
+        payload: bytes = b"",
+        spoof: Optional[Tuple[str, int, int]] = None,
     ) -> None:
         """Send a TCP segment to node0.
 
@@ -627,14 +673,17 @@ class TcpPeer:
         :param ack: SEG.ACK
         :param flags: TCP flags
         :param payload: segment data
+        :param spoof: source address, source port and node0 port instead
+         of those of the connection
         """
-        src = socket.inet_aton(TCP_PEER_IP)
+        addr, sport, dport = spoof or (self._ips[0], self.sport, self.port)
+        src = socket.inet_aton(addr)
         dst = socket.inet_aton(NODE_IPS[NODE])
         tcp = (
             struct.pack(
                 "!HHIIBBHHH",
-                TCP_PORT + 1,
-                TCP_PORT,
+                sport,
+                dport,
                 seq & 0xFFFFFFFF,
                 ack & 0xFFFFFFFF,
                 5 << 4,
@@ -670,7 +719,7 @@ class TcpPeer:
         :param frame: received Ethernet frame
         """
         op, sha, spa, tpa = struct.unpack("!6xH6s4s6x4s", frame[14:42])
-        if op != 1 or socket.inet_ntoa(tpa) != TCP_PEER_IP:
+        if op != 1 or socket.inet_ntoa(tpa) not in self._ips:
             return
         arp = struct.pack(
             "!HHBBH6s4s6s4s", 1, ETH_P_IP, 6, 4, 2, TCP_PEER_MAC, tpa, sha, spa
@@ -685,10 +734,11 @@ class TcpPeer:
         :param frame: received Ethernet frame
         :return: segment, or None for other frames
         """
+        dst = socket.inet_ntoa(frame[30:34])
         if (
             len(frame) < 54
             or frame[23] != socket.IPPROTO_TCP
-            or socket.inet_ntoa(frame[30:34]) != TCP_PEER_IP
+            or dst not in self._ips
         ):
             return None
         ihl = (frame[14] & 15) * 4
@@ -697,9 +747,10 @@ class TcpPeer:
         sport, seq, ack, off, flags, win = struct.unpack(
             "!H2xIIBBH", frame[tcp : tcp + 16]
         )
-        if sport != TCP_PORT:
+        if sport not in self._ports:
             return None
-        return Segment(flags, seq, ack, win, total - ihl - (off >> 4) * 4)
+        length = total - ihl - (off >> 4) * 4
+        return Segment(flags, seq, ack, win, length, dst, sport)
 
     def receive(
         self, seconds: float, until: Optional[Callable[[Segment], bool]] = None
@@ -731,16 +782,20 @@ class TcpPeer:
         return segs
 
 
-def _tcp_connect(peer: TcpPeer, options: str) -> Tuple[int, int, int]:
+def _tcp_connect(
+    peer: TcpPeer, options: str, after: Optional[List[Segment]] = None
+) -> Tuple[int, int, int]:
     """Start ``nettl -s`` on node0 and open a connection from the peer.
 
     :param peer: scripted peer
     :param options: further ``nettl -s`` options
+    :param after: gets the segments node0 sent in the second after the
+     handshake
     :return: RCV.NXT and SND.NXT of node0 after the handshake, and the
      window of its SYN-ACK
     """
     ret = _core().sendCommand(
-        f"nettl -s -p {TCP_PORT} {options} &", "listening", timeout=10
+        f"nettl -s -p {peer.port} {options} &", "listening", timeout=10
     )
     assert ret == 0
     peer.send(TCP_PEER_ISS, 0, TCP_SYN)
@@ -750,7 +805,9 @@ def _tcp_connect(peer: TcpPeer, options: str) -> Tuple[int, int, int]:
     rcv_nxt = TCP_PEER_ISS + 1
     node_nxt = synack[0].seq + 1
     peer.send(rcv_nxt, node_nxt, TCP_ACK)
-    peer.receive(1)
+    segs = peer.receive(1)
+    if after is not None:
+        after.extend(segs)
     return rcv_nxt, node_nxt, synack[0].win
 
 
@@ -850,3 +907,310 @@ def test_tcp_empty_segment_acks_data() -> None:
     rexmit = [s for s in replies if s.length > 0]
     assert not rexmit, f"acknowledged data sent again: {rexmit}"
     assert not replies, f"acceptable empty segment answered: {replies}"
+
+
+SYN_FLOOD_IPS = ("10.42.0.80", "10.42.0.81", "10.42.0.82", "10.42.0.83")
+SYN_FLOOD_PORTS = (5332, 5333)
+SYN_FLOOD_BACKLOG = 8
+SYN_FLOOD_ECHO_PORT = 5334
+TIME_WAIT_PORT = 5335
+ECHO_BYTES = 1000
+SERVER_VERDICT_RE = r"nettl: (PASS|FAIL) rx=\d+ err=\d+[\r\n]"
+
+
+def _kv_int(name: str, default: int) -> int:
+    """Return an integer option of the node0 configuration.
+
+    :param name: Kconfig option
+    :param default: Kconfig default, used when the option is not set
+    :return: value
+    """
+    value = _core().conf.kv_check(name)
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _idle(peer: TcpPeer, until: float) -> List[Segment]:
+    """Capture until a time, sending ``echo`` to every node each 20 s.
+
+    NTFC reboots a node that prints nothing for 180 s.
+
+    :param peer: scripted peer
+    :param until: ``time.monotonic()`` at the end
+    :return: segments node0 sent
+    """
+    segs: List[Segment] = []
+    while time.monotonic() < until:
+        segs += peer.receive(min(20.0, until - time.monotonic()))
+        for product in pytest.products:
+            product.core(0).sendCommand("echo", timeout=10)
+    return segs
+
+
+def _synack_lifetime() -> float:
+    """Return how long node0 sends the SYN-ACK of an unanswered SYN.
+
+    Kconfig help: ``NET_TCP_RTO`` (half seconds) "When the same data
+    packet is retransmitted multiple times due to timeout, the RTO will
+    be doubled. but the maximum RTO is NET_TCP_RTO * 16";
+    ``NET_TCP_MAXSYNRTX``: "The number of times that ... the SYN-ACK of a
+    connection that a listener accepts, is sent again when no answer
+    comes."
+
+    :return: seconds from the first SYN-ACK to the end of the last wait
+    """
+    rto = _kv_int("CONFIG_NET_TCP_RTO", 3) / 2
+    tries = _kv_int("CONFIG_NET_TCP_MAXSYNRTX", 5) + 1
+    return sum(min(rto * 2**i, rto * 16) for i in range(tries))
+
+
+def _server_verdict() -> str:
+    """Wait for the verdict of a background nettl server on node0.
+
+    :return: verdict line or empty string
+    """
+    ret = _core().readUntilPattern(SERVER_VERDICT_RE, timeout=20)
+    found = re.search(SERVER_VERDICT_RE, str(ret.output))
+    return found.group(0).rstrip("\r\n") if found else ""
+
+
+def _node_connect(port: int) -> str:
+    """Run a ``nettl`` echo client on node0 to a host echo server.
+
+    :param port: host server port
+    :return: verdict line or the output
+    """
+    with TcpEchoServer(HOST_IP, port, close_after=ECHO_BYTES):
+        ret = _core().sendCommandReadUntilPattern(
+            f"nettl -c {HOST_IP} -p {port} -n {ECHO_BYTES}",
+            pattern=VERDICT_RE,
+            timeout=30,
+        )
+    found = re.search(VERDICT_RE, str(ret.output))
+    return found.group(0).strip() if found else str(ret.output)
+
+
+@pytest.mark.dep_config("CONFIG_NET_TCP", "CONFIG_NET_TCPBACKLOG")
+@pytest.mark.usefixtures("reboot_after_failure")
+def test_tcp_syn_flood() -> None:
+    """A SYN flood leaves the listeners and connect() of node0 working.
+
+    RFC 4987, 3.4: "Once the entire backlog is exhausted, some
+    implementations allow incoming SYNs to overwrite the oldest half-open
+    TCB entry.  This works under the assumption that legitimate
+    connections can be fully established in less time than the backlog
+    can be filled by incoming attack SYNs."  RFC 9293, 3.10.8, USER
+    TIMEOUT: "For any state if the user timeout expires, flush all
+    queues, ... delete the TCB, enter the CLOSED state, and return": no
+    RST.  Two node0 servers listen with a backlog of 8; a scripted peer
+    sends them more SYNs than both backlogs and the connection pool
+    hold, from 4 addresses the host does not own, and never answers the
+    SYN-ACKs.  Then a host connection to each server and a node0
+    connection to the host connect and echo 1000 bytes.  Until the
+    SYN-ACK retries end (``NET_TCP_RTO``, ``NET_TCP_MAXSYNRTX``) node0
+    sends no RST to the spoofed sources; both servers then echo 7 more
+    host connections each and pass.
+    """
+    count = (
+        _kv_int("CONFIG_NET_TCP_PREALLOC_CONNS", 8)
+        + len(SYN_FLOOD_PORTS) * SYN_FLOOD_BACKLOG
+        + 8
+    )
+    for port in SYN_FLOOD_PORTS:
+        assert (
+            _core().sendCommand(
+                f"nettl -s -C {SYN_FLOOD_BACKLOG} -p {port} -t 300 &",
+                "listening",
+                timeout=10,
+            )
+            == 0
+        )
+        track_server(NODE_IPS[0], port, False)
+    peer = TcpPeer(_node_mac(), ips=SYN_FLOOD_IPS, ports=SYN_FLOOD_PORTS)
+    try:
+        start = time.monotonic()
+        for i in range(count):
+            spoof = (
+                SYN_FLOOD_IPS[i % len(SYN_FLOOD_IPS)],
+                40000 + i,
+                SYN_FLOOD_PORTS[i % len(SYN_FLOOD_PORTS)],
+            )
+            peer.send(TCP_PEER_ISS, 0, TCP_SYN, spoof=spoof)
+        segs = peer.receive(2)
+        echoed = [
+            host_tcp_echo_check(NODE_IPS[0], port, ECHO_BYTES)
+            for port in SYN_FLOOD_PORTS
+        ]
+        client = _node_connect(SYN_FLOOD_ECHO_PORT)
+        segs += _idle(peer, start + _synack_lifetime() + 5)
+    finally:
+        peer.close()
+    assert [s for s in segs if s.flags == TCP_SYN | TCP_ACK], "no SYN-ACK"
+    assert echoed == [True, True], "host connection failed in the flood"
+    assert client.startswith("nettl: PASS"), client
+    rst = [s for s in segs if s.flags & TCP_RST]
+    assert not rst, f"RST to spoofed sources: {rst}"
+    for port in SYN_FLOOD_PORTS:
+        for _ in range(SYN_FLOOD_BACKLOG - 1):
+            assert host_tcp_echo_check(NODE_IPS[0], port, ECHO_BYTES)
+        rx = SYN_FLOOD_BACKLOG * ECHO_BYTES
+        assert _server_verdict() == f"nettl: PASS rx={rx} err=0"
+    _assert_alive()
+
+
+def _node_fin(peer: TcpPeer, rcv_nxt: int, segs: List[Segment]) -> int:
+    """Acknowledge the data of node0 until its FIN arrives.
+
+    :param peer: scripted peer
+    :param rcv_nxt: SND.NXT of the peer
+    :param segs: segments node0 sent so far
+    :return: sequence number of the FIN
+    """
+    end = time.monotonic() + 10
+    while True:
+        for seg in segs:
+            if seg.length > 0:
+                peer.send(rcv_nxt, seg.seq + seg.length, TCP_ACK)
+            if seg.flags & TCP_FIN:
+                return seg.seq + seg.length
+        assert time.monotonic() < end, "no FIN from node0"
+        segs = peer.receive(
+            0.5, lambda s: s.length > 0 or (s.flags & TCP_FIN) != 0
+        )
+
+
+def _tcp_listed(peer: TcpPeer) -> bool:
+    """Return True when node0 lists the connection to the peer.
+
+    :param peer: scripted peer
+    :return: True when ``/proc/net/tcp`` has a row with its address
+    """
+    ret = _core().sendCommandReadUntilPattern(
+        "cat /proc/net/tcp", pattern=r"nsh> ", timeout=10
+    )
+    remote = rf"{re.escape(TCP_PEER_IP)}:{peer.sport}\s"
+    return bool(re.search(remote, str(ret.output)))
+
+
+def _bind_noreuse(port: int) -> bool:
+    """Bind a node0 TCP server to a port without ``SO_REUSEADDR``.
+
+    :param port: node0 port
+    :return: True when the server listens
+    """
+    ret = _core().sendCommandReadUntilPattern(
+        f"nettl -s -U -p {port} -t 10 &",
+        pattern=r"listening|bind failed",
+        timeout=10,
+    )
+    if "listening" not in str(ret.output):
+        return False
+    track_server(NODE_IPS[0], port, False)
+    return True
+
+
+def _data_after_close(ack_fin: bool) -> None:
+    """Send data to node0 after it closed the connection.
+
+    node0 ``nettl -s -w -n 1`` sends one byte and closes; the peer
+    acknowledges the byte and, with ``ack_fin``, the FIN, then sends 100
+    bytes.  node0 must answer with a RST within 2 s and send no FIN in
+    the 10 s after it; the connection must be gone from
+    ``/proc/net/tcp`` and a node0 server must bind the port without
+    ``SO_REUSEADDR``.
+
+    :param ack_fin: acknowledge the FIN (FIN-WAIT-2) or not (FIN-WAIT-1)
+    """
+    peer = TcpPeer(_node_mac())
+    try:
+        segs: List[Segment] = []
+        rcv_nxt, _, _ = _tcp_connect(peer, "-w -n 1 -t 10", segs)
+        snd_una = _node_fin(peer, rcv_nxt, segs)
+        if ack_fin:
+            snd_una += 1
+            peer.send(rcv_nxt, snd_una, TCP_ACK)
+        peer.send(rcv_nxt, snd_una, TCP_ACK | TCP_PSH, pattern(0, 100))
+        replies = peer.receive(2, lambda s: (s.flags & TCP_RST) != 0)
+        later = peer.receive(10)
+        listed = _tcp_listed(peer)
+        bound = _bind_noreuse(TCP_PORT)
+        peer.send(rcv_nxt + 100, snd_una, TCP_RST)
+    finally:
+        peer.close()
+    _assert_alive()
+    assert [s for s in replies if s.flags & TCP_RST], f"no RST: {replies}"
+    fins = [s for s in later if s.flags & TCP_FIN]
+    assert not fins, f"FIN sent after the RST: {fins}"
+    assert not listed, "connection still in /proc/net/tcp"
+    assert bound, "port still in use"
+
+
+@pytest.mark.dep_config("CONFIG_NET_TCP", "CONFIG_NET_STATISTICS")
+def test_tcp_data_after_close_fin_wait_1() -> None:
+    """Data after close() in FIN-WAIT-1 gets a RST and ends the connection.
+
+    RFC 1122, 4.2.2.13: "if new data is received after CLOSE is called,
+    its TCP SHOULD send a RST to show that data was lost."  RFC 9293,
+    3.10.5, ABORT in FIN-WAIT-1: "Send a reset segment", "all segments
+    queued for transmission (except for the RST formed above) or
+    retransmission should be flushed.  Delete the TCB, enter CLOSED
+    state, and return."  POSIX bind(): "[EADDRINUSE] The specified
+    address is already in use."  The peer does not acknowledge the FIN
+    of node0 before it sends data.
+    """
+    _data_after_close(False)
+
+
+@pytest.mark.dep_config("CONFIG_NET_TCP", "CONFIG_NET_STATISTICS")
+def test_tcp_data_after_close_fin_wait_2() -> None:
+    """Data after close() in FIN-WAIT-2 gets a RST and ends the connection.
+
+    RFC 1122, 4.2.2.13: "if new data is received after CLOSE is called,
+    its TCP SHOULD send a RST to show that data was lost."  RFC 9293,
+    3.10.5, ABORT in FIN-WAIT-2: "Send a reset segment", "Delete the TCB,
+    enter CLOSED state, and return."  POSIX bind(): "[EADDRINUSE] The
+    specified address is already in use."  The peer acknowledges the FIN
+    of node0 before it sends data.
+    """
+    _data_after_close(True)
+
+
+@pytest.mark.dep_config("CONFIG_NET_TCP")
+def test_tcp_time_wait_dup_fin() -> None:
+    """A FIN retransmitted in TIME-WAIT is acknowledged and restarts 2 MSL.
+
+    RFC 9293, 3.10.7.4, TIME-WAIT: "The only thing that can arrive in
+    this state is a retransmission of the remote FIN.  Acknowledge it,
+    and restart the 2 MSL timeout."  node0 ``nettl -s -w -n 1`` closes
+    first; the peer acknowledges its FIN and sends its own, which node0
+    acknowledges (TIME-WAIT).  The peer sends the same FIN again 0.7 and
+    1.4 times ``NET_TCP_WAIT_TIMEOUT`` after the first: within 2 s each
+    gets an ACK of the FIN and no RST.
+    """
+    timeout = _kv_int("CONFIG_NET_TCP_WAIT_TIMEOUT", 120)
+    peer = TcpPeer(_node_mac(), port=TIME_WAIT_PORT, sport=TIME_WAIT_PORT + 1)
+    replies: List[List[Segment]] = []
+    try:
+        segs: List[Segment] = []
+        rcv_nxt, _, _ = _tcp_connect(peer, "-w -n 1 -t 10", segs)
+        snd_una = _node_fin(peer, rcv_nxt, segs) + 1
+        peer.send(rcv_nxt, snd_una, TCP_ACK)
+        start = time.monotonic()
+        for factor in (0, 0.7, 1.4):
+            _idle(peer, start + factor * timeout)
+            peer.send(rcv_nxt, snd_una, TCP_FIN | TCP_ACK)
+            replies.append(peer.receive(2))
+    finally:
+        peer.close()
+    _assert_alive()
+    for factor, segs in zip((0, 0.7, 1.4), replies):
+        rst = [s for s in segs if s.flags & TCP_RST]
+        assert not rst, f"RST for the FIN at {factor} x 2 MSL: {rst}"
+        acks = [
+            s
+            for s in segs
+            if s.flags == TCP_ACK and s.ack == rcv_nxt + 1 and not s.length
+        ]
+        assert acks, f"no ACK for the FIN at {factor} x 2 MSL: {segs}"

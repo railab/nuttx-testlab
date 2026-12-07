@@ -869,8 +869,8 @@ Source: ``ntfc/tests/ip/test_ip_robust.py``. The host builds malformed
 packets byte by byte and sends them to node0 on the bridge with an
 ``AF_PACKET`` socket; afterwards node0 must still answer ``ping6`` from
 the host and reach the host itself. Expectations cite RFC 8200, RFC
-4443, RFC 3810, RFC 2131/2132, RFC 9293 and POSIX. Same sessions as the
-``ip`` module.
+4443, RFC 3810, RFC 2131/2132, RFC 9293, RFC 1122, RFC 4987 and
+POSIX. Same sessions as the ``ip`` module.
 
 .. list-table::
    :header-rows: 1
@@ -911,6 +911,25 @@ the host and reach the host itself. Expectations cite RFC 8200, RFC
        an empty segment with SEG.SEQ = RCV.NXT + 1000 that acknowledges
        the echo: node0 sends nothing, also no retransmission, for twice
        ``CONFIG_NET_TCP_RTO``; node0 still pings.
+   * - ``test_tcp_syn_flood``
+     - Two node0 ``nettl -s -C 8`` servers get more SYNs than both
+       backlogs and the TCP connection pool hold, from 4 addresses the
+       host does not own, never completed (RFC 4987 3.4): a host
+       connection to each server and a node0 connection to the host
+       still echo; no RST to the spoofed sources until the SYN-ACK
+       retries end (RFC 9293 3.10.8); both servers then pass.
+   * - ``test_tcp_data_after_close_fin_wait_1``
+     - node0 ``nettl -s -w -n 1`` closes; the peer sends data without
+       acknowledging the FIN: node0 sends a RST (RFC 1122 4.2.2.13), no
+       FIN in the next 10 s, the connection leaves ``/proc/net/tcp`` and
+       ``nettl -s -U`` binds the port; node0 still pings.
+   * - ``test_tcp_data_after_close_fin_wait_2``
+     - The same, with the FIN acknowledged before the data.
+   * - ``test_tcp_time_wait_dup_fin``
+     - node0 closes first and acknowledges the peer FIN (TIME-WAIT); the
+       peer sends the FIN again at 0.7 and 1.4 times
+       ``CONFIG_NET_TCP_WAIT_TIMEOUT``: each gets an ACK and no RST
+       (RFC 9293 3.10.7.4).
 
 ``tcp`` module
 ---------------
