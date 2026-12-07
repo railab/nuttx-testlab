@@ -34,7 +34,17 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import TracebackType
-from typing import Dict, List, Optional, Tuple, Type, TypeVar
+from typing import (
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+    Type,
+    TypeVar,
+    Union,
+)
 
 NTP_EPOCH_OFFSET = 2208988800  # seconds from 1900-01-01 to 1970-01-01
 
@@ -182,19 +192,86 @@ class SntpServer(_UdpServer):
 
 
 class DnsServer(_UdpServer):
-    """DNS server answering A queries from a fixed table."""
+    """DNS server answering A and AAAA queries from a fixed table."""
+
+    QTYPE_A = 1
+    QTYPE_AAAA = 28
 
     def __init__(
-        self, addr: str, records: Dict[str, str], port: int = 53
+        self,
+        addr: str,
+        records: Mapping[str, Union[str, Sequence[str]]],
+        port: int = 53,
+        ttl: int = 60,
+        truncate: bool = False,
+        silent: bool = False,
+        tcp: bool = False,
     ) -> None:
-        """Bind the socket.
+        """Bind the sockets.
 
-        :param addr: host address to bind
-        :param records: map of lower-case host name to IPv4 address
-        :param port: UDP port
+        :param addr: host address to bind (IPv4 or IPv6)
+        :param records: map of lower-case host name to its IPv4 and
+         IPv6 addresses (one address or a list)
+        :param port: UDP (and TCP) port
+        :param ttl: TTL of the answers in seconds
+        :param truncate: a UDP response that would carry answers is
+         sent with the TC bit and no answers (RFC 1035 4.1.1)
+        :param silent: count the queries, never answer
+        :param tcp: also serve TCP on the same address and port
+         (RFC 1035 4.2.2)
         """
         super().__init__(addr, port)
         self.records = records
+        self.ttl = ttl
+        self.truncate = truncate
+        self.silent = silent
+        self.queries: List[Tuple[str, int, str]] = []
+        self._tcp: Optional[socket.socket] = None
+        self._tcp_thread = threading.Thread(target=self._tcp_loop, daemon=True)
+        if tcp:
+            self._tcp = socket.socket(self.sock.family, socket.SOCK_STREAM)
+            self._tcp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            self._tcp.bind((addr, port))
+            self._tcp.listen(4)
+            self._tcp.settimeout(0.2)
+
+    def __enter__(self) -> "DnsServer":
+        """Start serving.
+
+        :return: this server
+        """
+        super().__enter__()
+        if self._tcp is not None:
+            self._tcp_thread.start()
+        return self
+
+    def __exit__(
+        self,
+        exc_type: Optional[Type[BaseException]],
+        exc: Optional[BaseException],
+        tb: Optional[TracebackType],
+    ) -> None:
+        """Stop serving and close the sockets.
+
+        :param exc_type: exception type, if any
+        :param exc: exception, if any
+        :param tb: traceback, if any
+        """
+        super().__exit__(exc_type, exc, tb)
+        if self._tcp is not None:
+            self._tcp_thread.join(timeout=5)
+            self._tcp.close()
+
+    def asked(self, name: str, transport: str) -> List[int]:
+        """Return the query types received for a name.
+
+        :param name: lower-case host name
+        :param transport: ``udp`` or ``tcp``
+        :return: QTYPE of every such query, in order of arrival
+        """
+        return [
+            q[1] for q in self.queries if q[0] == name and q[2] == transport
+        ]
 
     @staticmethod
     def _qname(data: bytes) -> Tuple[str, int]:
@@ -211,29 +288,115 @@ class DnsServer(_UdpServer):
             pos += 1 + size
         return ".".join(labels).lower(), pos + 1
 
+    def _rdata(self, name: str, qtype: int) -> Optional[List[bytes]]:
+        """Return the addresses of a name for a query type.
+
+        :param name: lower-case host name
+        :param qtype: QTYPE of the query
+        :return: RDATA of each record, None for an unknown name
+        """
+        record = self.records.get(name)
+        if record is None:
+            return None
+        addrs = [record] if isinstance(record, str) else list(record)
+        if qtype == self.QTYPE_A:
+            return [socket.inet_aton(a) for a in addrs if ":" not in a]
+        if qtype == self.QTYPE_AAAA:
+            return [
+                socket.inet_pton(socket.AF_INET6, a) for a in addrs if ":" in a
+            ]
+        return []
+
+    def response(self, data: bytes, transport: str) -> Optional[bytes]:
+        """Build the response to a single-question query.
+
+        :param data: DNS query message
+        :param transport: ``udp`` or ``tcp``
+        :return: response message, None for no response
+        """
+        if len(data) < 17:
+            return None
+        name, pos = self._qname(data)
+        qtype, _qclass = struct.unpack(">HH", data[pos : pos + 4])
+        self.queries.append((name, qtype, transport))
+        if self.silent:
+            return None
+        question = data[12 : pos + 4]
+        flags = 0x8180
+        rdata = self._rdata(name, qtype)
+        if rdata is None:
+            flags |= 3  # RCODE 3: name error
+            rdata = []
+        if rdata and self.truncate and transport == "udp":
+            flags |= 0x0200  # TC
+            rdata = []
+        header = data[:2] + struct.pack(">HHHHH", flags, 1, len(rdata), 0, 0)
+        answer = b"".join(
+            struct.pack(">HHHIH", 0xC00C, qtype, 1, self.ttl, len(item)) + item
+            for item in rdata
+        )
+        return header + question + answer
+
     def handle(self, data: bytes, peer: Tuple[str, int]) -> None:
-        """Answer a single-question query.
+        """Answer a UDP query.
 
         :param data: received datagram
         :param peer: sender address
         """
-        if len(data) < 17:
-            return
-        name, pos = self._qname(data)
-        qtype, _qclass = struct.unpack(">HH", data[pos : pos + 4])
-        question = data[12 : pos + 4]
-        addr = self.records.get(name)
-        if addr is None or qtype != 1:
-            rcode = 3 if addr is None else 0
-            header = data[:2] + struct.pack(
-                ">HHHHH", 0x8180 | rcode, 1, 0, 0, 0
-            )
-            self.sock.sendto(header + question, peer)
-            return
-        header = data[:2] + struct.pack(">HHHHH", 0x8180, 1, 1, 0, 0)
-        answer = struct.pack(">HHHIH", 0xC00C, 1, 1, 60, 4)
-        answer += socket.inet_aton(addr)
-        self.sock.sendto(header + question + answer, peer)
+        reply = self.response(data, "udp")
+        if reply is not None:
+            self.sock.sendto(reply, peer)
+
+    @staticmethod
+    def _tcp_read(conn: socket.socket, size: int) -> bytes:
+        """Read exactly ``size`` bytes from a TCP connection.
+
+        :param conn: connection
+        :param size: number of bytes
+        :return: the bytes, fewer when the peer closed first
+        """
+        data = b""
+        while len(data) < size:
+            chunk = conn.recv(size - len(data))
+            if not chunk:
+                break
+            data += chunk
+        return data
+
+    def _tcp_serve(self, conn: socket.socket) -> None:
+        """Answer the queries of one TCP connection.
+
+        RFC 1035 4.2.2: "The message is prefixed with a two byte length
+        field which gives the message length, excluding the two byte
+        length field."
+
+        :param conn: accepted connection
+        """
+        conn.settimeout(5)
+        while True:
+            prefix = self._tcp_read(conn, 2)
+            if len(prefix) < 2:
+                return
+            (size,) = struct.unpack(">H", prefix)
+            reply = self.response(self._tcp_read(conn, size), "tcp")
+            if reply is not None:
+                conn.sendall(struct.pack(">H", len(reply)) + reply)
+
+    def _tcp_loop(self) -> None:
+        """Accept TCP connections and serve them one at a time."""
+        assert self._tcp is not None
+        while not self._stop.is_set():
+            try:
+                conn, _peer = self._tcp.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            with conn:
+                try:
+                    self._tcp_serve(conn)
+                except OSError:
+                    pass  # the client gave up
 
 
 class DhcpServer(_UdpServer):

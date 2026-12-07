@@ -142,6 +142,10 @@ TCP/UDP server-only options (used by the ``ip`` regression tests, see
 - ``-M`` UDP client only: one ``sendto()`` of ``-l`` + 4 bytes; passes
   when it fails with ``EMSGSIZE`` and prints ``msgsize=<errno>
   ret=<ret>`` on the verdict line.
+- ``-x`` UDP client only: connect(), send() one datagram, recv(),
+  send(); passes when the recv() or the second send() fails with
+  ``ECONNREFUSED`` and prints ``recv=<errno> send=<errno>`` on the
+  verdict line.
 
 - ``-w`` TCP server only: after accept(), send ``-n`` bytes of
   pattern data to the client (no echo) then close; does not combine
@@ -160,6 +164,28 @@ TCP/UDP server-only options (used by the ``ip`` regression tests, see
   ``-l`` are server-side options instead of client-only.
 - ``-E`` with ``-L`` only: wait with epoll_wait() instead of poll().
 - ``-U`` IP server only: bind without ``SO_REUSEADDR``.
+
+Modes of their own::
+
+   nettl -q name [-a nameserver]
+   nettl -Q addr
+   nettl -K case -i ifname [-t sec]
+
+- ``-q name`` (``nettl_dns.c``, ``CONFIG_NETDB_DNSCLIENT``):
+  ``getaddrinfo()`` with ``AF_UNSPEC``; prints ``nettl: addr <address>``
+  for each result and passes with at least one. ``-a nameserver`` adds
+  a name server with ``dns_add_nameserver()`` for this lookup only.
+- ``-Q addr``: ``getnameinfo()`` with ``NI_NAMEREQD``; prints
+  ``nettl: name <host>``.
+- ``-K case -i ifname`` (``nettl_pkt.c``, ``CONFIG_NET_PKT``): raw
+  packet socket cases with 114-byte frames of ethertype ``0x88b5``:
+  ``sendto`` and ``badif`` (sendto() on an unbound socket to
+  ``ifname`` or to an unused interface index, ``ENODEV``), ``rcvtimeo``
+  (recv() with a 500 ms ``SO_RCVTIMEO``, ``EAGAIN``), ``recvfrom`` and
+  ``pollbind`` (print ``nettl: bound <errno>``, receive one frame and
+  print ``ret=<length> from=<sll_addr>``; ``pollbind`` binds the socket
+  300 ms after
+  poll() started).
 
 Protocol: both sides fill/verify a deterministic byte pattern,
 ``byte(offset) = (offset * 31 + 7) mod 256``, keyed by the byte's

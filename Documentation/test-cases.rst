@@ -918,6 +918,119 @@ tmpfs at ``/tl`` and are checked with ``md5``.
      - Host ``ftplib`` STOR then RETR of a 40000-byte file on the node's
        ``ftpd_start`` server: identical data, node ``md5`` matches.
 
+``ip`` DNS resolver
+-------------------
+
+Source: ``ntfc/tests/ip/test_ip_dns.py``. node0 ``nettl -q <name>``
+(``getaddrinfo()``, ``AF_UNSPEC``) against the host DNS server of
+``ntfc/tests/_host_services.py`` (UDP and TCP, A and AAAA records,
+needs root). Expectations cite RFC 1035, RFC 1123, RFC 3596, RFC 7766
+and the NuttX Kconfig help. Same sessions as the ``ip`` module; the
+name server, lifetime and hosts file tests need
+``CONFIG_NETDB_DNSSERVER_NAMESERVERS=2``,
+``CONFIG_NETDB_DNSCLIENT_LIFESEC`` of at most 30 and
+``CONFIG_NETDB_HOSTFILE`` with ``CONFIG_NETDB_HOSTCONF_PATH="/tl/hosts"``
+(``qemu-armv8a-ip-pair``, ``rv-virt-ip-pair``, ``qemu-intel64-ip-pair``).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_dns_truncated_retry_tcp``
+     - The server answers UDP queries with the TC bit and no answer:
+       the node sends the A query over UDP, then over TCP, and resolves
+       the name to the address of the TCP answer.
+   * - ``test_dns_aaaa_and_a``
+     - A name with an A and an AAAA record: the node sends both queries
+       and returns the IPv4 and the IPv6 address.
+   * - ``test_dns_second_nameserver``
+     - The configured name server gets the query and never answers; the
+       node resolves the name through the second server (host IPv6
+       address).
+   * - ``test_dns_cache_ttl``
+     - Answer with a TTL of 3 s: a second lookup sends no query, a
+       lookup 5 s later sends a query again.
+   * - ``test_dns_cache_lifetime``
+     - Answer with a TTL of one hour: a second lookup sends no query, a
+       lookup 2 s after ``CONFIG_NETDB_DNSCLIENT_LIFESEC`` sends a query
+       again.
+   * - ``test_dns_hosts_file_first``
+     - A name in ``/tl/hosts`` and, with another address, on the DNS
+       server: the node returns the hosts file address, the server gets
+       no query, ``nettl -Q`` (``getnameinfo()``) of the address returns
+       the name.
+
+``ip`` ICMP errors
+------------------
+
+Source: ``ntfc/tests/ip/test_ip_icmp.py``. The host sends hand-built
+packets to node0 on the bridge (``ntfc/tests/_net_raw.py``) and
+captures the ICMP and ICMPv6 error messages of the node. Expectations
+cite RFC 792, RFC 1122, RFC 4443 and RFC 8200. Same sessions as the
+``ip`` module.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_udp_closed_port_unreachable``
+     - UDP datagram to a closed port: one ICMP type 3 code 3 message
+       with a correct checksum, quoting the IP and UDP headers.
+   * - ``test_udp6_closed_port_unreachable``
+     - UDP datagram to a closed port over IPv6: one ICMPv6 type 1 code 4
+       message with a correct checksum, quoting the whole datagram.
+   * - ``test_icmpv6_error_rate_limit``
+     - 200 datagrams, 5 ms apart, to a closed port: between 1 and 100
+       ICMPv6 error messages.
+   * - ``test_ipv6_unknown_next_header``
+     - IPv6 packet with Next Header 253: one ICMPv6 type 4 code 1
+       message, Pointer 6, quoting the packet.
+   * - ``test_udp_connected_refused``
+     - ``nettl -c <host> -u -x`` to a closed host port (IPv4 and IPv6):
+       the host sends a Port Unreachable message and the following
+       recv() or send() fails with ``ECONNREFUSED``.
+
+``ip`` packet sockets
+---------------------
+
+Source: ``ntfc/tests/ip/test_ip_pkt.py``. node0 ``nettl -K <case> -i
+eth0`` on a raw ``AF_PACKET`` socket with frames of ethertype
+``0x88b5``; the host sends and captures them on the bridge.
+Expectations cite Linux packet(7) and POSIX. Same sessions as the
+``ip`` module (``CONFIG_NET_PKT`` only).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_pkt_sendto_unbound``
+     - sendto() with a ``sockaddr_ll`` (``sll_ifindex`` of ``eth0``) on
+       an unbound socket returns 114; the host captures exactly that
+       frame, byte for byte.
+   * - ``test_pkt_sendto_bad_ifindex``
+     - sendto() to an unused interface index fails with ``ENODEV``; no
+       frame on the wire.
+   * - ``test_pkt_recv_timeout``
+     - recv() on an idle bound socket with a 500 ms ``SO_RCVTIMEO``
+       fails with ``EAGAIN`` after 490 to 1000 ms.
+   * - ``test_pkt_poll_before_bind``
+     - poll(``POLLIN``) started before bind(): a host frame sent after
+       the bind wakes it and recvfrom() returns the frame.
+   * - ``test_pkt_recvfrom_source_address``
+     - recvfrom() of a host frame returns ``sll_halen`` 6 and the host
+       MAC address in ``sll_addr``.
+   * - ``test_pkt_recvfrom_frame_length``
+     - recvfrom() of a 114-byte host frame returns 114.
+   * - ``test_pkt_recvfrom_protocol``
+     - recvfrom() of a host frame returns the ethertype, in network
+       byte order, in ``sll_protocol``.
+
 ``ip`` driver
 -------------
 
