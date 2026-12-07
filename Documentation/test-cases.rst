@@ -1717,6 +1717,10 @@ tests run ``fstl`` on both sides. Node 1 logs through
    * - ``test_rpmsg_procfs_cpus``
      - ``/proc/rpmsg`` of each node lists its own CPU and the other
        node's.
+   * - ``test_rptun_stop_ends_peer_connection``
+     - ``rptun stop`` on node 0 ends the recv() of a connected socket on
+       node 1 (0 or ``ECONNRESET``); its send() then fails (``EPIPE`` or
+       ``ECONNRESET``).
    * - ``test_rpmsgfs_client_to_server``
      - 200003 bytes written on node 1 verify on node 0.
    * - ``test_rpmsgfs_server_to_client``
