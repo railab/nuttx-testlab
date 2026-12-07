@@ -28,6 +28,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,6 +43,13 @@
 
 #define RPMBTL_FRAME     512
 #define RPMBTL_MAXCMDS   3
+
+/* SEND_EXT_CSD (CMD8) and the EXT_CSD bytes that describe the RPMB area */
+
+#define RPMBTL_SEND_EXT_CSD  8
+#define RPMBTL_EXT_CSD       512
+#define RPMBTL_RPMB_SIZE     168
+#define RPMBTL_REL_WR_SEC_C  222
 
 /* Offsets of the struct virtio_rpmb_frame fields */
 
@@ -80,7 +88,8 @@ static void rpmbtl_usage(void)
           "usage: rpmbtl [-d dev] -k keyhex\n"
           "       rpmbtl [-d dev] -c noncehex\n"
           "       rpmbtl [-d dev] -w addr -n counter -s seed -m machex\n"
-          "       rpmbtl [-d dev] -r addr -o noncehex\n");
+          "       rpmbtl [-d dev] -r addr -o noncehex\n"
+          "       rpmbtl [-d dev] -e\n");
 }
 
 static int rpmbtl_hex(FAR const char *hex, FAR uint8_t *buf, int len)
@@ -189,6 +198,53 @@ static int rpmbtl_transfer(FAR const char *dev, int nreq)
   return EXIT_SUCCESS;
 }
 
+/* Read the EXT_CSD register with MMC_IOC_CMD */
+
+static int rpmbtl_ext_csd(FAR const char *dev)
+{
+  FAR uint8_t *ext_csd = g_frames[0];
+  struct mmc_ioc_cmd cmd;
+  int other = 0;
+  int ret;
+  int fd;
+  int i;
+
+  memset(&cmd, 0, sizeof(cmd));
+  memset(ext_csd, 0xff, RPMBTL_EXT_CSD);
+  cmd.opcode = RPMBTL_SEND_EXT_CSD;
+  cmd.blksz = RPMBTL_EXT_CSD;
+  cmd.blocks = 1;
+  mmc_ioc_cmd_set_data(cmd, ext_csd);
+
+  fd = open(dev, O_RDWR);
+  if (fd < 0)
+    {
+      printf("rpmbtl: FAIL open errno=%d\n", errno);
+      return EXIT_FAILURE;
+    }
+
+  ret = ioctl(fd, MMC_IOC_CMD, (unsigned long)&cmd);
+  close(fd);
+  if (ret < 0)
+    {
+      printf("rpmbtl: FAIL errno=%d\n", errno);
+      return EXIT_FAILURE;
+    }
+
+  for (i = 0; i < RPMBTL_EXT_CSD; i++)
+    {
+      if (i != RPMBTL_RPMB_SIZE && i != RPMBTL_REL_WR_SEC_C &&
+          ext_csd[i] == 0xff)
+        {
+          other++;
+        }
+    }
+
+  printf("rpmbtl: PASS rpmb_size_mult=%d rel_wr_sec_c=%d unset=%d\n",
+         ext_csd[RPMBTL_RPMB_SIZE], ext_csd[RPMBTL_REL_WR_SEC_C], other);
+  return EXIT_SUCCESS;
+}
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -203,12 +259,13 @@ int main(int argc, FAR char *argv[])
   int kind = 0;
   int addr = 0;
   int seed = 0;
+  bool extcsd = false;
   int nreq = 1;
   int opt;
   int i;
 
   memset(g_frames, 0, sizeof(g_frames));
-  while ((opt = getopt(argc, argv, "d:k:c:w:r:n:s:m:o:")) != ERROR)
+  while ((opt = getopt(argc, argv, "d:k:c:w:r:n:s:m:o:e")) != ERROR)
     {
       switch (opt)
         {
@@ -252,10 +309,19 @@ int main(int argc, FAR char *argv[])
             hex = optarg;
             break;
 
+          case 'e':
+            extcsd = true;
+            break;
+
           default:
             rpmbtl_usage();
             return EXIT_FAILURE;
         }
+    }
+
+  if (extcsd)
+    {
+      return rpmbtl_ext_csd(dev);
     }
 
   rpmbtl_put16(req, RPMBTL_REQ_RESP, kind);

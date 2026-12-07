@@ -24,8 +24,8 @@ PRIORITY  = $(CONFIG_TESTLAB_FSTL_PRIORITY)
 STACKSIZE = $(CONFIG_TESTLAB_FSTL_STACKSIZE)
 MODULE    = $(CONFIG_TESTLAB_FSTL)
 
-CSRCS   = fstl_io.c fstl_dir.c fstl_lock.c fstl_media.c fstl_mm.c
-CSRCS  += fstl_task.c
+CSRCS   = fstl_io.c fstl_dir.c fstl_lock.c fstl_dev.c fstl_media.c
+CSRCS  += fstl_mm.c fstl_task.c
 MAINSRC = fstl_main.c
 
 include $(APPDIR)/Application.mk

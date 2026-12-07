@@ -26,6 +26,7 @@ if(CONFIG_TESTLAB_FSTL)
     fstl_io.c
     fstl_dir.c
     fstl_lock.c
+    fstl_dev.c
     fstl_media.c
     fstl_mm.c
     fstl_task.c

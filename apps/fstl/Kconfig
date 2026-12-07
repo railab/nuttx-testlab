@@ -12,8 +12,8 @@ config TESTLAB_FSTL
 		File system checks that do not depend on one file system:
 		pattern data I/O, positioned I/O, truncation, directory
 		listing, stat fields, error numbers, concurrent writers,
-		mount, program execution and record locks.  Each run prints
-		one PASS/FAIL verdict line.
+		mount, program execution, record locks and device nodes.
+		Each run prints one PASS/FAIL verdict line.
 
 if TESTLAB_FSTL
 

@@ -143,10 +143,19 @@ static void fstl_usage(FAR const char *progname)
           "  plwhole <path> <base>      one whole plrename version\n"
           "  plappend <path> <chunk>    append and fsync for ever (-s)\n"
           "  plprefix <path> <min>      first min bytes (-s)\n"
+          "  geom   <dev>               BIOC_GEOMETRY\n"
+          "  devrd  <dev> <offset> <len> <ERRNO|OK>\n"
+          "  devwr  <dev> <offset> <len> <stage> <ERRNO|OK>\n"
+          "         pattern (-s) to a device; stage: open write close\n"
+          "         done\n"
+          "  devsync <dev> <offset> <len> <stage> <ERRNO|OK>\n"
+          "         devwr with fsync; stage: open write sync close done\n"
+          "  rand   <dev> <size> <count>  count read() calls of size\n"
+          "         bytes in each of -n threads (default 1)\n"
           "  -s seed  pattern seed (default 0)\n"
           "  -b size  I/O buffer size (default %d)\n"
           "  -a       open with O_APPEND\n"
-          "  -n count expected number of entries\n"
+          "  -n count expected number of entries, threads\n"
           "  -q       quiet\n",
           progname, CONFIG_TESTLAB_FSTL_BUFSIZE);
 }
@@ -501,6 +510,27 @@ int main(int argc, FAR char *argv[])
     {
       ret = fstl_plprefix(args[0], (off_t)strtoll(args[1], NULL, 0),
                           &opts);
+    }
+  else if (strcmp(check, "geom") == 0 && nargs == 1)
+    {
+      ret = fstl_geom(args[0]);
+    }
+  else if (strcmp(check, "devrd") == 0 && nargs == 4)
+    {
+      ret = fstl_devrd(args[0], strtoll(args[1], NULL, 0),
+                       strtoul(args[2], NULL, 0), args[3]);
+    }
+  else if ((strcmp(check, "devwr") == 0 ||
+            strcmp(check, "devsync") == 0) && nargs == 5)
+    {
+      ret = fstl_devwr(args[0], strtoll(args[1], NULL, 0),
+                       strtoul(args[2], NULL, 0), args[3], args[4],
+                       strcmp(check, "devsync") == 0, &opts);
+    }
+  else if (strcmp(check, "rand") == 0 && nargs == 3)
+    {
+      ret = fstl_rand(args[0], strtoul(args[1], NULL, 0), atoi(args[2]),
+                      opts.count < 0 ? 1 : (int)opts.count);
     }
   else
     {

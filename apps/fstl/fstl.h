@@ -113,6 +113,16 @@ int fstl_cwdexec(int argc, FAR char *argv[]);
 int fstl_cwdmv(FAR const char *dir);
 int fstl_cwdumount(FAR const char *mnt);
 
+/* Device node checks (fstl_dev.c) */
+
+int fstl_geom(FAR const char *path);
+int fstl_devrd(FAR const char *path, off_t offset, size_t len,
+               FAR const char *expect);
+int fstl_devwr(FAR const char *path, off_t offset, size_t len,
+               FAR const char *expstage, FAR const char *expect,
+               bool sync, FAR const struct fstl_opts_s *opts);
+int fstl_rand(FAR const char *path, size_t size, int count, int nthreads);
+
 /* Record lock checks (fstl_lock.c) */
 
 int fstl_lock(FAR const char *check, FAR const char *path);
