@@ -48,6 +48,8 @@
 #define FSTL_IOV_SIZE  100
 #define FSTL_TWOFD_BLOCK 4096  /* A multiple of every sector size */
 #define FSTL_TWOFD_PART  100   /* Less than a sector */
+#define FSTL_OFFS_SIZE   100
+#define FSTL_OFFS_POS    10
 
 /****************************************************************************
  * Private Types
@@ -1087,4 +1089,84 @@ int fstl_conc(FAR const char *dir, int nthreads, off_t size)
 
   printf("fstl: PASS conc n=%d size=%lld\n", nthreads, (long long)size);
   return OK;
+}
+
+/* lseek() and pwrite() at the limits of off_t: a negative result, a
+ * result that does not fit off_t and a write that starts at the largest
+ * off_t fail and change neither the file offset nor the file size.
+ */
+
+int fstl_offs(FAR const char *path)
+{
+  off_t offmax = (off_t)(((uintmax_t)1 << (sizeof(off_t) * 8 - 1)) - 1);
+  uint8_t buf[FSTL_OFFS_SIZE];
+  int errcode = 0;
+  int step = 0;
+  int fd;
+
+  fd = open(path, O_RDWR | O_CREAT | O_TRUNC, 0644);
+  if (fd < 0)
+    {
+      return fstl_fail("offs", "open", fd);
+    }
+
+  /* 1: FSTL_OFFS_SIZE bytes, the offset at FSTL_OFFS_POS */
+
+  step++;
+  if (fstl_putpattern(fd, buf, sizeof(buf), 0, FSTL_OFFS_SIZE, 0) < 0 ||
+      lseek(fd, FSTL_OFFS_POS, SEEK_SET) != FSTL_OFFS_POS)
+    {
+      goto fail;
+    }
+
+  /* 2: a negative resulting offset: EINVAL, the offset is unchanged */
+
+  step++;
+  errno = 0;
+  if (lseek(fd, -1, SEEK_SET) != -1 || (errcode = errno) != EINVAL ||
+      lseek(fd, 0, SEEK_CUR) != FSTL_OFFS_POS)
+    {
+      goto fail;
+    }
+
+  /* 3: an offset that off_t cannot hold: EOVERFLOW, the offset is
+   * unchanged
+   */
+
+  step++;
+  errno = 0;
+  if (lseek(fd, offmax, SEEK_CUR) != -1 || (errcode = errno) != EOVERFLOW ||
+      lseek(fd, 0, SEEK_CUR) != FSTL_OFFS_POS)
+    {
+      goto fail;
+    }
+
+  /* 4: a write that starts at the offset maximum: EFBIG, the size and
+   * the offset are unchanged
+   */
+
+  step++;
+  errno = 0;
+  if (pwrite(fd, "x", 1, offmax) != -1 || (errcode = errno) != EFBIG ||
+      fstl_size(fd) != FSTL_OFFS_SIZE ||
+      lseek(fd, 0, SEEK_CUR) != FSTL_OFFS_POS)
+    {
+      goto fail;
+    }
+
+  close(fd);
+  printf("fstl: PASS offs offmax=%lld\n", (long long)offmax);
+  return OK;
+
+fail:
+  if (errcode == 0)
+    {
+      errcode = errno;
+    }
+
+  printf("fstl: FAIL offs step=%d errno=%s pos=%lld size=%lld\n", step,
+         fstl_errname(errcode), (long long)lseek(fd, 0, SEEK_CUR),
+         (long long)fstl_size(fd));
+  close(fd);
+  return -1;
 }

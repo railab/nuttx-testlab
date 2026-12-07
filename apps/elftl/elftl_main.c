@@ -25,6 +25,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <sched.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -247,6 +248,49 @@ static int elftl_stack(void)
   return EXIT_SUCCESS;
 }
 
+/* The current directory is expect and the relative path file holds
+ * text (the start of the file)
+ */
+
+static int elftl_cwd(FAR const char *expect, FAR const char *file,
+                     FAR const char *text)
+{
+  char cwd[PATH_MAX];
+  char buf[64];
+  ssize_t len;
+  int fd;
+
+  if (getcwd(cwd, sizeof(cwd)) == NULL)
+    {
+      printf("elftl: FAIL cwd getcwd errno=%d\n", errno);
+      return EXIT_FAILURE;
+    }
+
+  if (strcmp(cwd, expect) != 0)
+    {
+      printf("elftl: FAIL cwd=%s\n", cwd);
+      return EXIT_FAILURE;
+    }
+
+  fd = open(file, O_RDONLY);
+  if (fd < 0)
+    {
+      printf("elftl: FAIL cwd open errno=%d\n", errno);
+      return EXIT_FAILURE;
+    }
+
+  len = read(fd, buf, sizeof(buf));
+  close(fd);
+  if (len < (ssize_t)strlen(text) || memcmp(buf, text, strlen(text)) != 0)
+    {
+      printf("elftl: FAIL cwd read len=%zd\n", len);
+      return EXIT_FAILURE;
+    }
+
+  printf("elftl: PASS cwd=%s\n", cwd);
+  return EXIT_SUCCESS;
+}
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -292,7 +336,12 @@ int main(int argc, FAR char *argv[])
       return elftl_stack();
     }
 
+  if (argc == 5 && strcmp(argv[1], "cwd") == 0)
+    {
+      return elftl_cwd(argv[2], argv[3], argv[4]);
+    }
+
   fprintf(stderr, "Usage: %s args [arg...] | exit <n> | relocs | libc | "
-          "stack\n", argv[0]);
+          "stack | cwd <dir> <file> <text>\n", argv[0]);
   return EXIT_FAILURE;
 }

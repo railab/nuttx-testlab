@@ -64,6 +64,8 @@ static const struct fstl_errno_s g_fstl_errnos[] =
   { ENOMEM,       "ENOMEM" },
   { EACCES,       "EACCES" },
   { EBUSY,        "EBUSY" },
+  { EFBIG,        "EFBIG" },
+  { EOVERFLOW,    "EOVERFLOW" },
   { EEXIST,       "EEXIST" },
   { EXDEV,        "EXDEV" },
   { ENODEV,       "ENODEV" },
@@ -101,6 +103,18 @@ static void fstl_usage(FAR const char *progname)
           "  conc   <dir> <n> <size>    n threads write own files\n"
           "  extend <path>              ftruncate extends after a seek\n"
           "  iov    <path>              readv/writev\n"
+          "  offs   <path>              lseek/pwrite at the off_t limits\n"
+          "  anonunmap                  munmap of the end of MAP_ANONYMOUS\n"
+          "  mapshrink <path>           munmap of a MAP_SHARED file page\n"
+          "  mapgrow <path>             grow a file with a MAP_SHARED map\n"
+          "  msyncro <path>             msync of a read-only mapping\n"
+          "  shmgrow <name>             ftruncate of a mapped shm object\n"
+          "  shmexit <name> <rounds>    children exit with shm mapped\n"
+          "  refs   <path>              256 opens, unlink, new file\n"
+          "  procrd [name...]           readdir /proc after a child ends\n"
+          "  cwdexec <dir> <path|name> <status> [args...]\n"
+          "  cwdmv  <dir>               rename of a parent of the cwd\n"
+          "  cwdumount <mnt>            umount of a tmpfs with the cwd\n"
           "  ls     <dir>               readdir end, d_ino (-n -q)\n"
           "  stat   <path>              print stat, stable st_ino\n"
           "  statfs <path>              print statfs\n"
@@ -114,6 +128,7 @@ static void fstl_usage(FAR const char *progname)
           "         seekpipe preadpipe pwritepipe seekfifo rdwrdir\n"
           "         wrdirflag tmpfile nofollow piperdwrite pipewrread\n"
           "         rdwrite rdpwrite rdfwrite wrread wrpread wrfread\n"
+          "         fchdir\n"
           "  path   <path>              F_GETPATH\n"
           "  mount  <fstype> <target> <data> <ERRNO|OK>\n"
           "  umount <target> <ERRNO|OK>\n"
@@ -303,6 +318,23 @@ int main(int argc, FAR char *argv[])
       return ret < 0 ? EXIT_FAILURE : EXIT_SUCCESS;
     }
 
+  if (strcmp(check, "child") == 0)
+    {
+      return fstl_child(argc, argv);
+    }
+
+  if (strcmp(check, "procrd") == 0)
+    {
+      ret = fstl_procrd(argc - 2, &argv[2]);
+      return ret < 0 ? EXIT_FAILURE : EXIT_SUCCESS;
+    }
+
+  if (strcmp(check, "cwdexec") == 0)
+    {
+      ret = fstl_cwdexec(argc - 2, &argv[2]);
+      return ret < 0 ? EXIT_FAILURE : EXIT_SUCCESS;
+    }
+
   if (strcmp(check, "err") == 0)
     {
       ret = fstl_err(argc - 2, &argv[2]);
@@ -357,6 +389,48 @@ int main(int argc, FAR char *argv[])
   else if (strcmp(check, "iov") == 0 && nargs == 1)
     {
       ret = fstl_iov(args[0]);
+    }
+  else if (strcmp(check, "offs") == 0 && nargs == 1)
+    {
+      ret = fstl_offs(args[0]);
+    }
+  else if (strcmp(check, "anonunmap") == 0 && nargs == 0)
+    {
+      ret = fstl_anonunmap();
+    }
+  else if (strcmp(check, "mapshrink") == 0 && nargs == 1)
+    {
+      ret = fstl_mapshrink(args[0]);
+    }
+  else if (strcmp(check, "mapgrow") == 0 && nargs == 1)
+    {
+      ret = fstl_mapgrow(args[0]);
+    }
+  else if (strcmp(check, "msyncro") == 0 && nargs == 1)
+    {
+      ret = fstl_msyncro(args[0]);
+    }
+#ifdef CONFIG_FS_SHMFS
+  else if (strcmp(check, "shmgrow") == 0 && nargs == 1)
+    {
+      ret = fstl_shmgrow(args[0]);
+    }
+  else if (strcmp(check, "shmexit") == 0 && nargs == 2)
+    {
+      ret = fstl_shmexit(args[0], atoi(args[1]));
+    }
+#endif
+  else if (strcmp(check, "refs") == 0 && nargs == 1)
+    {
+      ret = fstl_refs(args[0]);
+    }
+  else if (strcmp(check, "cwdmv") == 0 && nargs == 1)
+    {
+      ret = fstl_cwdmv(args[0]);
+    }
+  else if (strcmp(check, "cwdumount") == 0 && nargs == 1)
+    {
+      ret = fstl_cwdumount(args[0]);
     }
   else if (strcmp(check, "ls") == 0 && nargs == 1)
     {

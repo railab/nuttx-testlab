@@ -853,6 +853,11 @@ int fstl_err(int argc, FAR char *argv[])
     {
       ret = fd = open(path, O_RDONLY | O_NOFOLLOW);
     }
+  else if (strcmp(op, "fchdir") == 0)
+    {
+      fd = open(path, O_RDONLY);
+      ret = fd < 0 ? -1 : fchdir(fd);
+    }
   else
     {
       printf("fstl: FAIL err op %s\n", op);

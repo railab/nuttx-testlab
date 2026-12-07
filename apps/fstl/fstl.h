@@ -73,6 +73,7 @@ int fstl_sync(FAR const char *path);
 int fstl_conc(FAR const char *dir, int nthreads, off_t size);
 int fstl_extend(FAR const char *path);
 int fstl_iov(FAR const char *path);
+int fstl_offs(FAR const char *path);
 
 /* Name space checks (fstl_dir.c) */
 
@@ -89,6 +90,28 @@ int fstl_mount(FAR const char *fstype, FAR const char *target,
                FAR const char *data, FAR const char *expect);
 int fstl_umount(FAR const char *target, FAR const char *expect);
 int fstl_exec(int argc, FAR char *argv[]);
+
+/* Memory mapping checks (fstl_mm.c) */
+
+int fstl_anonunmap(void);
+int fstl_mapshrink(FAR const char *path);
+int fstl_mapgrow(FAR const char *path);
+int fstl_msyncro(FAR const char *path);
+#ifdef CONFIG_FS_SHMFS
+int fstl_shmgrow(FAR const char *name);
+int fstl_shmchild(FAR const char *name);
+int fstl_shmexit(FAR const char *name, int rounds);
+#endif
+
+/* Checks with child tasks and the current directory (fstl_task.c) */
+
+int fstl_child(int argc, FAR char *argv[]);
+pid_t fstl_spawn(FAR char *args[]);
+int fstl_refs(FAR const char *path);
+int fstl_procrd(int argc, FAR char *argv[]);
+int fstl_cwdexec(int argc, FAR char *argv[]);
+int fstl_cwdmv(FAR const char *dir);
+int fstl_cwdumount(FAR const char *mnt);
 
 /* Record lock checks (fstl_lock.c) */
 
