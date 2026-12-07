@@ -449,7 +449,7 @@ def test_arp_connect_nonblock(cached: bool) -> None:
     assert "nettl: PASS" in out, out
 
 
-@pytest.mark.dep_config("CONFIG_NET_ICMPv6_NEIGHBOR")
+@pytest.mark.dep_config("CONFIG_NET_NEIGHBOR_SEND")
 @pytest.mark.cmd_check("ping6_main")
 def test_nd_unreachable() -> None:
     """A ping6 to an address that never answers NS fails with EHOSTUNREACH.
@@ -465,7 +465,7 @@ def test_nd_unreachable() -> None:
     assert _ping_errno(out) == EHOSTUNREACH, out
 
 
-@pytest.mark.dep_config("CONFIG_NET_ICMPv6_NEIGHBOR")
+@pytest.mark.dep_config("CONFIG_NET_NEIGHBOR_SEND")
 @pytest.mark.cmd_check("ping6_main")
 def test_nd_solicit_rate(capture: Capture) -> None:
     """Neighbor Solicitations for one address are at least 1 s apart.
@@ -509,7 +509,7 @@ def no_router() -> Iterator[None]:
 
 
 @pytest.mark.xfail(strict=True, reason=LINKLOCAL_ONLINK_BUG)
-@pytest.mark.dep_config("CONFIG_NET_ICMPv6_NEIGHBOR", "CONFIG_NET_UDP")
+@pytest.mark.dep_config("CONFIG_NET_NEIGHBOR_SEND", "CONFIG_NET_UDP")
 @pytest.mark.cmd_check("nettl_main")
 def test_nd_linklocal_on_link(no_router: None) -> None:
     """A datagram to a link-local address goes to that address directly.
