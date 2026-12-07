@@ -55,12 +55,6 @@ COUNT = 512
 #: ahead of the echo.
 CHUNK = 64
 
-SHARED_IRQ_BUG = (
-    "drivers/serial/uart_pci_16550.c: every port of a multiport card "
-    "attaches and enables the shared card interrupt, so opening a second "
-    "port asserts in up_enable_irq() (intel64_irq.c, no IRQCHAIN)"
-)
-
 SOCK = "/tmp/tl-ps{}.sock"
 VERDICT_RE = r"sertl: (?:PASS|FAIL) dev=/dev/ttyS\d+ [^\r\n]*"
 
@@ -185,8 +179,6 @@ def test_pci_serial_echo(chardevs: List[socket.socket]) -> None:
     port or not at all.
     """
     ports = _configured()
-    if len(ports) > 1:
-        pytest.skip(SHARED_IRQ_BUG)
     for n in ports.values():
         ret = _core().sendCommand(
             f"sertl -n {COUNT} -t 30 /dev/ttyS{n} &",

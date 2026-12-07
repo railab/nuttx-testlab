@@ -99,12 +99,6 @@ PCI_RESET_BUG = (
     "the device is never reset; after umount the next probe sets up new "
     "queues on a running device and QEMU stops on a malformed request"
 )
-KERNEL_UMOUNT_BUG = (
-    "cmake/nuttx_add_library.cmake: nuttx_add_external_library(MODE "
-    "KERNEL) does not add the kernel definitions, so OpenAMP/libmetal are "
-    "built without __KERNEL__ and free virtqueues with the user-heap "
-    "free(); umount asserts in mm_free() (DEBUGASSERT(mm_heapmember))"
-)
 OFFSET_BUG = (
     "fs/v9fs/client.c:1253: v9fs_client_convertdir() stores the opaque "
     "64-bit 9P directory offset in an off_t (struct v9fs_vfs_dirent_s "
@@ -244,8 +238,6 @@ def _skip_remount() -> None:
     """Skip a test that unmounts the share where umount breaks the node."""
     if kv("CONFIG_DRIVERS_VIRTIO_PCI"):
         pytest.skip(PCI_RESET_BUG)
-    if kv("CONFIG_BUILD_KERNEL"):
-        pytest.skip(KERNEL_UMOUNT_BUG)
 
 
 def _xfail_readdir_off_t(request: pytest.FixtureRequest) -> None:
