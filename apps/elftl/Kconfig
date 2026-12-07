@@ -12,7 +12,12 @@ config TESTLAB_ELFTL
 		status, libc calls, many relocations against many symbols,
 		and the stack size and priority taken from the program file.
 		Each run prints one PASS/FAIL verdict line.  Also builds
-		elfsym, a program that calls getpid(), gettid() and putchar().
+		elfsym, a program that calls getpid(), gettid() and putchar(),
+		and elfproc, a program that starts itself with posix_spawn()
+		and checks what the new process gets: descriptors with and
+		without FD_CLOEXEC, signal actions and mask, and arguments and
+		environment of {ARG_MAX} bytes (built with SCHED_WAITPID and
+		PIPES).
 
 if TESTLAB_ELFTL
 

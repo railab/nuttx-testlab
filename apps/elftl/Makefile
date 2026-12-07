@@ -26,4 +26,13 @@ MODULE    = $(CONFIG_TESTLAB_ELFTL)
 
 MAINSRC = elftl_main.c elfsym_main.c
 
+# elfproc needs waitpid() and pipe2()
+
+ifeq ($(CONFIG_SCHED_WAITPID)$(CONFIG_PIPES),yy)
+PROGNAME  += elfproc
+PRIORITY  += SCHED_PRIORITY_DEFAULT
+STACKSIZE += $(CONFIG_TESTLAB_ELFTL_STACKSIZE)
+MAINSRC   += elfproc_main.c
+endif
+
 include $(APPDIR)/Application.mk

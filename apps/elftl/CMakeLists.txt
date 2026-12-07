@@ -31,4 +31,15 @@ if(CONFIG_TESTLAB_ELFTL)
     ${CONFIG_TESTLAB_ELFTL})
   nuttx_add_application(NAME elfsym SRCS elfsym_main.c MODULE
                         ${CONFIG_TESTLAB_ELFTL})
+  if(CONFIG_SCHED_WAITPID AND CONFIG_PIPES)
+    nuttx_add_application(
+      NAME
+      elfproc
+      SRCS
+      elfproc_main.c
+      STACKSIZE
+      ${CONFIG_TESTLAB_ELFTL_STACKSIZE}
+      MODULE
+      ${CONFIG_TESTLAB_ELFTL})
+  endif()
 endif()
