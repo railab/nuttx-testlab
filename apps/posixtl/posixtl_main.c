@@ -35,12 +35,11 @@
 #include <time.h>
 #include <sys/time.h>
 
+#include "posixtl.h"
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
-
-#define POSIXTL_NS_MS      1000000LL
-#define POSIXTL_NS_S       1000000000LL
 
 /* Signal of the timer and sigqueue() cases */
 
@@ -84,6 +83,27 @@ static const struct posixtl_case_s g_cases[] =
   { "thread_exit", posixtl_thread_exit },
   { "sender_pid", posixtl_sender_pid },
   { "itimer_einval", posixtl_itimer_einval },
+  { "rt_fwd_sem", posixtl_rt_fwd_sem },
+  { "rt_fwd_cond", posixtl_rt_fwd_cond },
+  { "rt_fwd_mq", posixtl_rt_fwd_mq },
+  { "rt_fwd_mutex", posixtl_rt_fwd_mutex },
+  { "rt_back_sem", posixtl_rt_back_sem },
+  { "rt_back_cond", posixtl_rt_back_cond },
+  { "rt_back_mq", posixtl_rt_back_mq },
+  { "rt_back_mutex", posixtl_rt_back_mutex },
+  { "mono_sem", posixtl_mono_sem },
+  { "mono_cond", posixtl_mono_cond },
+#ifdef POSIXTL_HAVE_SPAWN
+  { "spawn_open", posixtl_spawn_open },
+  { "spawn_dup2", posixtl_spawn_dup2 },
+  { "spawn_close", posixtl_spawn_close },
+  { "spawn_sigmask", posixtl_spawn_sigmask },
+  { "spawn_sigdef", posixtl_spawn_sigdef },
+  { "spawn_sigcaught", posixtl_spawn_sigcaught },
+  { "spawn_sigign", posixtl_spawn_sigign },
+  { "spawn_sched", posixtl_spawn_sched },
+  { "spawn_open_fail", posixtl_spawn_open_fail },
+#endif
 };
 
 static char g_reason[160];
@@ -91,18 +111,6 @@ static char g_reason[160];
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
-
-/* Record the reason of a failure.  Always returns false. */
-
-static bool posixtl_fail(FAR const char *fmt, ...)
-{
-  va_list ap;
-
-  va_start(ap, fmt);
-  vsnprintf(g_reason, sizeof(g_reason), fmt, ap);
-  va_end(ap);
-  return false;
-}
 
 /* The cases accept their signals with sigtimedwait(): the handler only
  * sets SA_SIGINFO.
@@ -155,27 +163,6 @@ static bool posixtl_mask(int how, int signo)
 static bool posixtl_setup(int signo)
 {
   return posixtl_catch(signo) && posixtl_mask(SIG_BLOCK, signo);
-}
-
-static int64_t posixtl_ts2ns(FAR const struct timespec *ts)
-{
-  return (int64_t)ts->tv_sec * POSIXTL_NS_S + ts->tv_nsec;
-}
-
-static void posixtl_ns2ts(int64_t ns, FAR struct timespec *ts)
-{
-  ts->tv_sec = (time_t)(ns / POSIXTL_NS_S);
-  ts->tv_nsec = (long)(ns % POSIXTL_NS_S);
-}
-
-static void posixtl_sleep_ms(int ms)
-{
-  struct timespec ts;
-
-  posixtl_ns2ts(ms * POSIXTL_NS_MS, &ts);
-  while (nanosleep(&ts, &ts) < 0 && errno == EINTR)
-    {
-    }
 }
 
 /* Accept signo within ms milliseconds.  Returns signo, or -1 with errno
@@ -579,9 +566,65 @@ static bool posixtl_itimer_einval(void)
  * Public Functions
  ****************************************************************************/
 
+/* Record the reason of a failure.  Always returns false. */
+
+bool posixtl_fail(FAR const char *fmt, ...)
+{
+  va_list ap;
+
+  va_start(ap, fmt);
+  vsnprintf(g_reason, sizeof(g_reason), fmt, ap);
+  va_end(ap);
+  return false;
+}
+
+int64_t posixtl_ts2ns(FAR const struct timespec *ts)
+{
+  return (int64_t)ts->tv_sec * POSIXTL_NS_S + ts->tv_nsec;
+}
+
+void posixtl_ns2ts(int64_t ns, FAR struct timespec *ts)
+{
+  ts->tv_sec = (time_t)(ns / POSIXTL_NS_S);
+  ts->tv_nsec = (long)(ns % POSIXTL_NS_S);
+}
+
+void posixtl_sleep_ms(int ms)
+{
+  struct timespec ts;
+
+  posixtl_ns2ts(ms * POSIXTL_NS_MS, &ts);
+  while (nanosleep(&ts, &ts) < 0 && errno == EINTR)
+    {
+    }
+}
+
+/* Current value of clockid in nanoseconds, 0 on error */
+
+int64_t posixtl_now(clockid_t clockid)
+{
+  struct timespec ts;
+
+  if (clock_gettime(clockid, &ts) < 0)
+    {
+      return 0;
+    }
+
+  return posixtl_ts2ns(&ts);
+}
+
 int main(int argc, FAR char *argv[])
 {
   unsigned int i;
+
+#ifdef POSIXTL_HAVE_SPAWN
+  /* "posixtl child ...": the child of a spawn case, see posixtl_spawn.c */
+
+  if (argc >= 3 && strcmp(argv[1], "child") == 0)
+    {
+      return posixtl_child(argc - 2, &argv[2]);
+    }
+#endif
 
   if (argc != 2)
     {

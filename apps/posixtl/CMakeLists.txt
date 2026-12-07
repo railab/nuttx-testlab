@@ -23,6 +23,8 @@ if(CONFIG_TESTLAB_POSIXTL)
     ${CONFIG_TESTLAB_POSIXTL_PROGNAME}
     SRCS
     posixtl_main.c
+    posixtl_clock.c
+    posixtl_spawn.c
     STACKSIZE
     ${CONFIG_TESTLAB_POSIXTL_STACKSIZE}
     PRIORITY

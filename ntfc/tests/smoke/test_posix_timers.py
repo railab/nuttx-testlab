@@ -25,9 +25,8 @@ https://pubs.opengroup.org/onlinepubs/9799919799/functions/timer_getoverrun.html
 https://pubs.opengroup.org/onlinepubs/9699919799/functions/getitimer.html.
 """
 
-import re
-
 import pytest
+from _posixtl_common import posixtl_pass as _posixtl
 
 pytestmark = pytest.mark.cmd_check("posixtl_main")
 
@@ -58,25 +57,6 @@ SETITIMER_EINVAL_BUG = (
     "tv_usec is in 0..999999 and timer_settime() (timer_settime.c:484) "
     "does not check tv_nsec"
 )
-
-
-def _posixtl(case: str, timeout: int = 30) -> None:
-    """Run ``posixtl <case>`` and assert its PASS verdict.
-
-    :param case: posixtl case name
-    :param timeout: seconds to wait for the verdict line
-    """
-    pattern = rf"posixtl: (PASS|FAIL) {case}\b[^\r\n]*"
-    out = (
-        pytest.product.core(0)
-        .sendCommandReadUntilPattern(
-            f"posixtl {case}", pattern=pattern, timeout=timeout
-        )
-        .output
-    )
-    found = re.search(pattern, out)
-    assert found, out
-    assert found.group(1) == "PASS", found.group(0)
 
 
 @pytest.mark.xfail(strict=True, reason=OVERRUN_RESET_BUG)

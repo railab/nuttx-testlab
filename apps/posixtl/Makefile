@@ -25,5 +25,6 @@ STACKSIZE = $(CONFIG_TESTLAB_POSIXTL_STACKSIZE)
 MODULE    = $(CONFIG_TESTLAB_POSIXTL)
 
 MAINSRC = posixtl_main.c
+CSRCS   = posixtl_clock.c posixtl_spawn.c
 
 include $(APPDIR)/Application.mk

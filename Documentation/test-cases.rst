@@ -184,6 +184,81 @@ signals use ``SIGRTMIN`` with an ``SA_SIGINFO`` handler.
    * - ``test_itimer_einval`` (``itimer_einval``)
      - ``setitimer()`` with tv_usec 1000000 or -1: -1 ``EINVAL``.
 
+``clock step`` module
+---------------------
+
+Source: ``ntfc/tests/smoke/test_clock_step.py``. Same node and sessions
+as the ``smoke`` module. A thread blocks in a timed wait with an
+absolute timeout, the main thread sets ``CLOCK_REALTIME`` with
+``clock_settime()`` and restores it at the end (``posixtl <case>``,
+``apps/posixtl/posixtl_clock.c``). Parameters ``sem``, ``cond``, ``mq``,
+``mutex``: ``sem_timedwait()``, ``pthread_cond_timedwait()`` (condition
+variable with ``CLOCK_REALTIME``), ``mq_timedreceive()``,
+``pthread_mutex_timedlock()``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test (case)
+     - PASS criterion
+   * - ``test_realtime_step_forward`` (``rt_fwd_<svc>``)
+     - Timeout 10 s ahead, clock set 20 s forward: ``ETIMEDOUT`` within
+       2 s.
+   * - ``test_realtime_step_backward`` (``rt_back_<svc>``)
+     - Timeout 2 s ahead, clock set 10 s back: still blocked after 3 s,
+       then returns 0 when woken.
+   * - ``test_monotonic_clockwait_step`` (``mono_sem``, ``mono_cond``)
+     - ``sem_clockwait()`` / ``pthread_cond_clockwait()`` with
+       ``CLOCK_MONOTONIC``, timeout 3 s ahead; ``CLOCK_REALTIME`` set
+       20 s forward, then 40 s back: ``ETIMEDOUT`` at the timeout (not
+       before, within 2 s after).
+
+``posix spawn`` module
+----------------------
+
+Source: ``ntfc/tests/smoke/test_posix_spawn.py``. Same node and sessions
+as the ``smoke`` module (``CONFIG_LIBC_EXECFUNCS``, ``CONFIG_FS_TMPFS``).
+``posixtl <case>`` (``apps/posixtl/posixtl_spawn.c``) starts
+``posixtl child <check>`` with ``posix_spawnp()``; the child exits 0 if
+its check holds. Files are on a tmpfs mounted at ``/posixtl``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test (case)
+     - PASS criterion
+   * - ``test_spawn_addopen`` (``spawn_open``)
+     - Open action on fd 7: ``O_WRONLY | O_APPEND`` in the child, its
+       write lands in the file.
+   * - ``test_spawn_adddup2_stdout`` (``spawn_dup2``)
+     - dup2 action of a file to stdout: the file holds what the child
+       printed.
+   * - ``test_spawn_addclose`` (``spawn_close``)
+     - An fd is open in a child without file actions and gives ``EBADF``
+       in a child with a close action.
+   * - ``test_spawn_setsigmask`` (``spawn_sigmask``)
+     - ``POSIX_SPAWN_SETSIGMASK`` {``SIGUSR1``, ``SIGRTMIN``}, parent
+       blocks ``SIGUSR2``: exactly the attribute signals are blocked.
+   * - ``test_spawn_caught_signal_default`` (``spawn_sigcaught``)
+     - Parent catches ``SIGUSR1``, no spawn attributes: ``SIG_DFL`` in
+       the child.
+   * - ``test_spawn_ignored_signal_inherited`` (``spawn_sigign``)
+     - Parent ignores ``SIGUSR2``, no spawn attributes: ``SIG_IGN`` in
+       the child.
+   * - ``test_spawn_setsigdef`` (``spawn_sigdef``)
+     - Parent ignores ``SIGUSR1`` and ``SIGUSR2``;
+       ``POSIX_SPAWN_SETSIGDEF`` {``SIGUSR1``}: ``SIG_DFL`` and
+       ``SIG_IGN`` in the child.
+   * - ``test_spawn_sched`` (``spawn_sched``)
+     - ``POSIX_SPAWN_SETSCHEDPARAM``: parent policy, priority - 10;
+       ``POSIX_SPAWN_SETSCHEDULER``: the other of ``SCHED_FIFO`` /
+       ``SCHED_RR``, priority - 20.
+   * - ``test_spawn_addopen_fails`` (``spawn_open_fail``)
+     - Open action of a path in a missing directory: ``posix_spawnp()``
+       returns ``ENOENT`` or the child exits with status 127.
+
 ``ip`` module
 -------------
 

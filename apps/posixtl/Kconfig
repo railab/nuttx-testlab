@@ -7,11 +7,14 @@ config TESTLAB_POSIXTL
 	tristate "posixtl: POSIX timer and signal test tool"
 	default n
 	depends on !DISABLE_POSIX_TIMERS && !DISABLE_PTHREAD
-	depends on ENABLE_ALL_SIGNALS
+	depends on ENABLE_ALL_SIGNALS && !DISABLE_MQUEUE
 	---help---
 		Checks POSIX timers (timer_settime(), timer_gettime(),
 		timer_getoverrun(), timer_create() from a thread,
-		setitimer()) and the si_pid of signals sent by a thread.
+		setitimer()), the si_pid of signals sent by a thread, timed
+		waits with an absolute timeout while CLOCK_REALTIME is set and,
+		with LIBC_EXECFUNCS and FS_TMPFS, posix_spawn() file actions
+		and attributes.
 		"posixtl <case>" runs one case and prints one verdict line
 		"posixtl: PASS <case>" or "posixtl: FAIL <case> <reason>".
 
