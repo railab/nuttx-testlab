@@ -2023,8 +2023,8 @@ directory ``build/v9fs/<target>-<scenario>`` over virtio 9P (mount tag
 ``tlshare``) at ``/mnt/v9fs`` (see :doc:`architecture`). Each test gets
 an empty directory ``tl/t<hash>`` created on the host and checks file
 contents, names and modes on the host directly. Data is the ``fstl``
-pattern; ``bin/`` holds the loadable programs ``elftl`` and ``elfsym``
-of the build and is in the node's ``PATH``. Sessions:
+pattern; ``bin/`` holds the loadable programs ``elftl``, ``elfsym`` and
+``elfproc`` of the build and is in the node's ``PATH``. Sessions:
 ``qemu-armv8a-v9fs``, ``rv-virt-v9fs``, ``rv-virt64-v9fs``,
 ``qemu-intel64-v9fs`` (flat builds), ``qemu-armv8a-v9fs-knsh``,
 ``rv-virt64-v9fs-knsh`` and ``qemu-intel64-v9fs-knsh``
@@ -2194,6 +2194,24 @@ of the build and is in the node's ``PATH``. Sessions:
    * - ``test_v9fs_elf_symbols``
      - ``elfsym`` (calls ``getpid``, ``gettid``, ``putchar``) loads and
        prints ``elfsym: PASS``.
+   * - ``test_v9fs_proc_spawn_cloexec``
+     - Kernel builds: a child of ``posix_spawn()`` has an inherited pipe
+       open and an ``O_CLOEXEC`` one closed (``no-actions``); with a
+       dup2 file action of the ``O_CLOEXEC`` descriptor, the new one is
+       open without ``FD_CLOEXEC`` and the original is closed
+       (``dup2-action``). Each child writes a byte the parent reads.
+   * - ``test_v9fs_proc_spawn_signals``
+     - Kernel builds: a signal the parent catches is ``SIG_DFL`` in a
+       child of ``posix_spawn()``; the parent's blocked signal is
+       blocked in the child.
+   * - ``test_v9fs_proc_spawn_sig_ignored``
+     - Kernel builds: a signal the parent ignores is ``SIG_IGN`` in a
+       child of ``posix_spawn()``.
+   * - ``test_v9fs_proc_spawn_arg_max``
+     - Kernel builds: arguments and environment of exactly
+       ``sysconf(_SC_ARG_MAX)`` bytes reach the child byte for byte, the
+       environment is exactly the ``envp`` given; one byte more fails
+       with ``E2BIG``.
 
 ``fs`` VFS, tmpfs and FAT
 -------------------------

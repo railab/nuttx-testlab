@@ -22,8 +22,8 @@ QEMU exports the host directory ``build/v9fs/<target>`` (``-fsdev local``,
 ``security_model=none``) with mount tag ``tlshare``; the node mounts it
 at ``/mnt/v9fs``. Each test works in its own directory ``tl/t<hash>``,
 created empty on the host, and checks the host side directly. The
-loadable programs of the build (``elftl``, ``elfsym``) are copied to
-``bin/``, which is the node's ``PATH``.
+loadable programs of the build (``elftl``, ``elfsym``, ``elfproc``) are
+copied to ``bin/``, which is the node's ``PATH``.
 """
 
 import hashlib
@@ -53,7 +53,7 @@ MNT = "/mnt/v9fs"
 TAG = "tlshare"
 OPTS = f"trans=virtio,tag={TAG}"
 V9FS_MAGIC = 0x01021997
-ELF_PROGS = ("elftl", "elfsym")
+ELF_PROGS = ("elftl", "elfsym", "elfproc")
 
 EXCL_BUG = (
     "fs/v9fs/v9fs.c: v9fs_vfs_open() opens an existing file with Tlopen "
@@ -106,6 +106,23 @@ OFFSET_BUG = (
     "without CONFIG_FS_LARGEFILE (32-bit off_t) the offset of the last "
     "entry is truncated and the next Treaddir fails, so readdir() "
     "reports an error at the end of the directory"
+)
+SPAWN_SIGIGN_BUG = (
+    "sched/task/task_start.c:83: nxtask_start() gives every new task "
+    "the default action for all signals (nxsig_default_initialize(), "
+    "sched/signal/sig_default.c:615), and exec_module() "
+    "(binfmt/binfmt_execmodule.c) never copies the signals the caller "
+    "ignores (only fork() does: nxsig_dupactions(), "
+    "sched/task/task_fork.c:479), so a signal the caller of "
+    "posix_spawn() ignores is at SIG_DFL in the child"
+)
+SPAWN_CLOEXEC_BUG = (
+    "sched/task/task_spawnparms.c:374: spawn_file_is_duplicateable() "
+    "gives the child a descriptor with FD_CLOEXEC if a dup2 file action "
+    "reads it; fdlist_copy() installs it without the flag "
+    "(fs/inode/fs_files.c:869) and spawn_file_actions() "
+    "(task_spawnparms.c:287) does not close it after the actions, so it "
+    "stays open in the new process"
 )
 UNLINK_DIR_BUG = (
     "fs/v9fs/v9fs.c:791: v9fs_vfs_unlink() sends Tunlinkat without "
@@ -986,3 +1003,135 @@ def test_v9fs_elf_symbols(share: Path) -> None:
     _elf(share, "elfsym")
     verdict = _prog(f"{MNT}/bin/elfsym", r"elfsym: \S+.*")
     assert verdict.startswith("elfsym: PASS"), verdict
+
+
+# Processes started with posix_spawn() (kernel build)
+
+PROC_RE = r"elfproc: \S+.*"
+
+
+def _proc(share: Path, mode: str) -> str:
+    """Run ``elfproc <mode>``, which spawns itself, and return its verdict.
+
+    Only a kernel build loads every program as a process of its own.
+
+    :param share: host path of the share
+    :param mode: ``fds``, ``sig`` or ``argmax``
+    :return: verdict line
+    """
+    if not kv("CONFIG_BUILD_KERNEL"):
+        pytest.skip("only a kernel build starts each program as a process")
+    _elf(share, "elfproc")
+    path = f"{MNT}/bin/elfproc"
+    return _prog(f"{path} {mode} {path}", PROC_RE, 60)
+
+
+@pytest.mark.parametrize(
+    "actions",
+    [
+        pytest.param("null", id="no-actions"),
+        pytest.param(
+            "actions",
+            id="dup2-action",
+            marks=pytest.mark.xfail(strict=True, reason=SPAWN_CLOEXEC_BUG),
+        ),
+    ],
+)
+def test_v9fs_proc_spawn_cloexec(share: Path, actions: str) -> None:
+    """Descriptors with FD_CLOEXEC are closed in a spawned process.
+
+    ``elfproc fds`` makes a pipe and a pipe with ``O_CLOEXEC`` and
+    spawns itself twice; each child checks with ``fcntl(F_GETFD)`` and
+    writes one byte (``k``, 107) that the parent reads back.  Without
+    file actions the first pipe is open and the ``O_CLOEXEC`` one closed
+    (``EBADF``); with a ``posix_spawn_file_actions_adddup2()`` of the
+    ``O_CLOEXEC`` descriptor to 20, descriptor 20 is open without
+    FD_CLOEXEC and the original is closed.
+
+    POSIX posix_spawn(): "If file_actions is a null pointer, then file
+    descriptors open in the calling process shall remain open in the
+    child process, except for those whose FD_CLOEXEC or FD_CLOFORK flag
+    is set"; with file actions, after they are done, "Any file
+    descriptor that has its FD_CLOEXEC flag set shall be closed."
+    posix_spawn_file_actions_adddup2(): the descriptor is duplicated "as
+    if dup2(fildes, newfildes) had been called"; dup2(): "if fildes is
+    not equal to fildes2, the FD_CLOEXEC and FD_CLOFORK flags associated
+    with fildes2 shall be cleared".
+    """
+    verdict = _proc(share, "fds")
+    assert verdict.startswith("elfproc: PASS fds"), verdict
+    assert fields(verdict)[actions] == "0,107", verdict
+
+
+def test_v9fs_proc_spawn_signals(share: Path) -> None:
+    """A spawned process gets SIG_DFL for a caught signal and the mask.
+
+    ``elfproc sig`` catches SIGUSR1, blocks SIGALRM and spawns itself;
+    the child reads its action of SIGUSR1 with ``sigaction()`` and its
+    mask with ``sigprocmask()``.
+
+    POSIX posix_spawn(): "Signals set to be caught by the calling
+    process shall be set to the default action in the child process.";
+    "All process attributes, other than those influenced by the
+    attributes set in the object referenced by attrp as specified above
+    or by the file descriptor manipulations specified in file_actions,
+    shall appear in the new process image as though fork() had been
+    called to create a child process and then a member of the exec
+    family of functions had been called by the child process".  exec:
+    "The initial thread of the new process shall inherit at least the
+    following attributes from the calling thread: Signal mask".
+    """
+    verdict = _proc(share, "sig")
+    assert verdict.startswith("elfproc: PASS sig"), verdict
+    assert fields(verdict)["caught"] == "default", verdict
+    assert fields(verdict)["blocked"] == "yes", verdict
+
+
+def test_v9fs_proc_spawn_sig_ignored(
+    request: pytest.FixtureRequest, share: Path
+) -> None:
+    """A signal the caller ignores is ignored in a spawned process.
+
+    ``elfproc sig`` sets SIGUSR2 to SIG_IGN and spawns itself; the child
+    reads its action of SIGUSR2 with ``sigaction()``.  Without
+    ``CONFIG_SIG_DEFAULT``, SIG_DFL and SIG_IGN are the same value.
+
+    POSIX posix_spawn(): "Except for SIGCHLD, signals set to be ignored
+    by the calling process image shall be set to be ignored by the child
+    process, unless otherwise specified by the POSIX_SPAWN_SETSIGDEF
+    flag being set in the spawn-flags attribute".
+    """
+    if kv("CONFIG_SIG_DEFAULT"):
+        request.applymarker(
+            pytest.mark.xfail(strict=True, reason=SPAWN_SIGIGN_BUG)
+        )
+    verdict = _proc(share, "sig")
+    assert verdict.startswith("elfproc: PASS sig"), verdict
+    assert fields(verdict)["ignored"] == "ignored", verdict
+
+
+def test_v9fs_proc_spawn_arg_max(share: Path) -> None:
+    """Arguments and environment of {ARG_MAX} bytes reach the child.
+
+    ``elfproc argmax`` spawns itself with an argument list and the
+    environment ``TLA=1``, ``TLB=two words`` that take exactly
+    ``sysconf(_SC_ARG_MAX)`` bytes, counted as NuttX documents it; the
+    child checks every byte and that its environment is exactly those
+    two strings.  The same lists with one byte more fail with E2BIG.
+
+    POSIX posix_spawn(): "These strings constitute the environment for
+    the new process image."; "The number of bytes available for the
+    combined argument and environment lists of the child process is
+    {ARG_MAX}."  exec: "[E2BIG] The number of bytes used by the new
+    process image's argument list and environment list is greater than
+    the system-imposed limit of {ARG_MAX} bytes."  NuttX
+    (posix_spawn(), argv): the size is "counted as the bytes of the
+    strings with their terminators and of the pointers to them. A
+    larger list fails with E2BIG."
+    """
+    verdict = _proc(share, "argmax")
+    arg_max = int(fields(verdict).get("max", "0"))
+    assert arg_max >= 4096, verdict
+    assert verdict == (
+        f"elfproc: PASS argmax max={arg_max} status=0 big=E2BIG"
+    ), verdict

@@ -394,8 +394,13 @@ PASS. It uses only POSIX calls, so it works on any file system::
   file: ``TESTLAB_ELFTL_STACKSIZE``, default 24576, and
   ``TESTLAB_ELFTL_PRIORITY``, default 90).
 - The same directory builds ``elfsym``, which calls ``getpid``,
-  ``gettid`` and ``putchar``.
-- Verdict: ``elftl: PASS|FAIL ...`` / ``elfsym: PASS|FAIL ...``.
+  ``gettid`` and ``putchar``, and ``elfproc fds|sig|argmax <path>``,
+  which starts itself (``<path>``) with ``posix_spawn()`` and reports
+  what the child got: descriptors with and without ``FD_CLOEXEC``,
+  signal actions and mask, arguments and environment of ``{ARG_MAX}``
+  bytes.
+- Verdict: ``elftl: PASS|FAIL ...`` / ``elfsym: PASS|FAIL ...`` /
+  ``elfproc: PASS|FAIL <mode> ...``.
 
 ``apps/tlstl``
 ~~~~~~~~~~~~~~
