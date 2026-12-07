@@ -82,6 +82,7 @@ struct nettl_args_s
   bool        ipv6;
   bool        vsock;
   bool        reuseaddr;
+  bool        noreuse;
   bool        epoll;
   FAR char   *addr;
   FAR char   *group;
@@ -341,11 +342,11 @@ static int nettl_socket(FAR const struct nettl_args_s *args,
     {
       int on = 1;
 
-      /* IP servers always allow address reuse; a vsock server only with
-       * -A.
+      /* IP servers allow address reuse unless -U is given; a vsock
+       * server only with -A.
        */
 
-      if ((!args->vsock || args->reuseaddr) &&
+      if (!args->noreuse && (!args->vsock || args->reuseaddr) &&
           setsockopt(sd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on)) < 0 &&
           args->reuseaddr)
         {
@@ -1608,7 +1609,7 @@ static int nettl_udp_client(FAR const struct nettl_args_s *args)
 
 static void nettl_usage(FAR const char *progname)
 {
-  printf("Usage: %s -s [-6] [-u] [-g group] [-p port] [-n count] "
+  printf("Usage: %s -s [-6] [-u] [-U] [-g group] [-p port] [-n count] "
          "[-l len] [-t sec] [-w] [-D sec] [-L n [-E]] [-C n] "
          "[-S [-R bytes]]\n", progname);
   printf("       %s -c addr [-6] [-u] [-p port] [-n count] [-l len] "
@@ -1687,7 +1688,7 @@ int main(int argc, FAR char *argv[])
   args.timeout = NETTL_TIMEOUT;
 
   while ((opt = getopt(argc, argv,
-                       "sc:6ug:p:n:l:t:wD:L:EC:k:Pr:dNXSR:IMB:VAb:"))
+                       "sc:6uUg:p:n:l:t:wD:L:EC:k:Pr:dNXSR:IMB:VAb:"))
          != ERROR)
     {
       unsigned long val;
@@ -1707,6 +1708,9 @@ int main(int argc, FAR char *argv[])
 #endif
           case 'u':
             args.udp = true;
+            break;
+          case 'U':
+            args.noreuse = true;
             break;
 #ifdef CONFIG_NET_VSOCK
           case 'V':
@@ -1888,13 +1892,15 @@ int main(int argc, FAR char *argv[])
     }
 
   /* -V is a stream transport of its own: no UDP, IPv6, multicast, TCP
-   * keepalive or multi-connection options; -A is a -V server option.
+   * keepalive or multi-connection options; -A is a -V server option, -U
+   * an IP server option.
    */
 
   if ((args.vsock && (args.udp || args.ipv6 || args.group != NULL ||
                       args.keepidle > 0 || args.conns > 0 ||
                       args.nbconnect || args.peerclosed)) ||
-      (args.reuseaddr && (!args.vsock || !args.server)))
+      (args.reuseaddr && (!args.vsock || !args.server)) ||
+      (args.noreuse && (args.vsock || !args.server)))
     {
       nettl_usage(argv[0]);
       return EXIT_FAILURE;

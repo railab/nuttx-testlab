@@ -159,6 +159,7 @@ TCP/UDP server-only options (used by the ``ip`` regression tests, see
   ``-t`` timeout elapses); no echo. With ``-w`` or ``-L``, ``-n``/
   ``-l`` are server-side options instead of client-only.
 - ``-E`` with ``-L`` only: wait with epoll_wait() instead of poll().
+- ``-U`` IP server only: bind without ``SO_REUSEADDR``.
 
 Protocol: both sides fill/verify a deterministic byte pattern,
 ``byte(offset) = (offset * 31 + 7) mod 256``, keyed by the byte's
