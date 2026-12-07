@@ -42,6 +42,8 @@ MACS = ("52:54:00:33:00:10", "52:54:00:33:00:20")
 
 #: Route of host B back to subnet A (removed while NAT is tested)
 B_ROUTE = ("10.51.0.0/24", "via", NODES[1])
+#: IPv6 route of host B back to subnet A (removed while NAT is tested)
+B_ROUTE6 = ("fc00::/112", "via", NODES6[1])
 
 IFCONFIG_RE = re.compile(
     r"^(\w+)\s+Link encap:Ethernet HWaddr ([0-9a-fA-F:]{17}) at (\w+)",
@@ -320,7 +322,8 @@ def iptables(args: str, ipv6: bool = False) -> str:
 def masquerade(out_if: str) -> Iterator[None]:
     """NAT everything leaving ``out_if`` (host B side) for the block.
 
-    Host B loses its route back to subnet A, so only translated traffic
+    The rule enables NAT44 and NAT66 on the interface. Host B loses its
+    IPv4 and IPv6 routes back to subnet A, so only translated traffic
     gets answers.
 
     :param out_if: node interface on the B side
@@ -328,8 +331,10 @@ def masquerade(out_if: str) -> Iterator[None]:
     rule = f"-t nat -A POSTROUTING -o {out_if} -j MASQUERADE"
     iptables(rule)
     ns_run(1, ["ip", "route", "del", *B_ROUTE])
+    ns_run(1, ["ip", "-6", "route", "del", *B_ROUTE6])
     try:
         yield
     finally:
+        ns_run(1, ["ip", "-6", "route", "replace", *B_ROUTE6])
         ns_run(1, ["ip", "route", "replace", *B_ROUTE])
         iptables(rule.replace(" -A ", " -D "))

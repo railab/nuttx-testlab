@@ -17,7 +17,7 @@
  *
  ****************************************************************************/
 
-/* UDP bind() conflict rules.
+/* UDP bind() conflict rules, and a TCP bind() to a port in use.
  *
  * POSIX bind(): "[EADDRINUSE] The specified address is already in use."
  * POSIX 2.10.16: "The SO_REUSEADDR option indicates that the rules used
@@ -245,6 +245,49 @@ static int nettl_bind_bindcase(FAR const struct nettl_bindcase_s *bc,
   return pass ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
+/* "tcp-inuse": the caller holds the port elsewhere (for example in a NAT
+ * mapping).  bind() of a TCP socket without SO_REUSEADDR to the wildcard
+ * address and the port must fail with EADDRINUSE.  If bind() succeeds,
+ * listen() is tried too and its errno is shown.
+ */
+
+static int nettl_bind_tcpinuse(bool ipv6, uint16_t port)
+{
+  struct sockaddr_storage ss;
+  socklen_t salen;
+  int family;
+  int bnd;
+  int lsn;
+  int sd;
+  bool pass;
+
+  family = ipv6 ? AF_INET6 : AF_INET;
+  salen  = nettl_bind_addr(family, NETTL_BIND_ANY, NULL, &ss, port);
+  lsn    = -1;
+
+  sd = socket(family, SOCK_STREAM, 0);
+  if (sd < 0)
+    {
+      printf("nettl: socket failed %d\n", errno);
+      printf("nettl: FAIL tx=0 rx=0 lost=0 err=1 case=tcp-inuse\n");
+      return EXIT_FAILURE;
+    }
+
+  bnd = bind(sd, (FAR struct sockaddr *)&ss, salen) < 0 ? errno : 0;
+  if (bnd == 0)
+    {
+      lsn = listen(sd, 1) < 0 ? errno : 0;
+    }
+
+  close(sd);
+
+  pass = bnd == EADDRINUSE;
+  printf("nettl: %s tx=0 rx=0 lost=0 err=%d case=tcp-inuse bind=%d "
+         "listen=%d expect=%d\n", pass ? "PASS" : "FAIL", pass ? 0 : 1,
+         bnd, lsn, EADDRINUSE);
+  return pass ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -254,7 +297,7 @@ static int nettl_bind_bindcase(FAR const struct nettl_bindcase_s *bc,
  *
  * Description:
  *   Run the bind case 'name'.  'addr' is the node address in the -6
- *   family.
+ *   family.  "tcp-inuse" checks one TCP bind() to a port in use.
  *
  ****************************************************************************/
 
@@ -262,6 +305,11 @@ int nettl_bind_check(FAR const char *name, FAR const char *addr,
                      bool ipv6, uint16_t port)
 {
   size_t i;
+
+  if (strcmp(name, "tcp-inuse") == 0)
+    {
+      return nettl_bind_tcpinuse(ipv6, port);
+    }
 
   for (i = 0; i < sizeof(g_bindcases) / sizeof(g_bindcases[0]); i++)
     {

@@ -33,7 +33,7 @@
  * Public Function Prototypes
  ****************************************************************************/
 
-/* UDP bind() checks, nettl_bind.c */
+/* UDP bind() and TCP bind() in use checks, nettl_bind.c */
 
 int nettl_bind_check(FAR const char *name, FAR const char *addr,
                      bool ipv6, uint16_t port);

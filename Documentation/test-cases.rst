@@ -2798,17 +2798,36 @@ high-priority work queue threads).
        client exits with a report of transferred bytes; A and B ping
        each other and echo TCP afterwards.
    * - ``test_nat_ping``
-     - MASQUERADE on the B interface, host B without a route to A: A
-       pings B.
+     - IPv4 and IPv6, MASQUERADE on the B interface, host B without a
+       route to A: A pings B.
    * - ``test_nat_tcp``
      - As ``test_nat_ping``: 64 KiB echoed intact; B sees the connection
-       from ``10.52.0.10``.
+       from the node's B address.
    * - ``test_nat_udp``
-     - As ``test_nat_ping``: 50 datagrams echoed intact, all from
-       ``10.52.0.10``.
+     - As ``test_nat_ping``: 50 datagrams echoed intact, all from the
+       node's B address.
    * - ``test_nat_tracking``
      - As ``test_nat_ping``: 4 concurrent connections from A echo 64 KiB
-       each intact; B sees 4 different ports of ``10.52.0.10``.
+       each intact; B sees 4 different ports of the node's B address.
+   * - ``test_nat_port_inuse``
+     - As ``test_nat_ping``: A connects to B from port P, B sees P;
+       ``nettl -b tcp-inuse -p P`` on the node: TCP bind() to the
+       wildcard address and P fails ``EADDRINUSE``; the stream still
+       echoes intact.
+   * - ``test_nat_icmp_error``
+     - IPv4, as ``test_nat_ping``: a datagram from A to a closed UDP
+       port of B; A's connected socket gets the port unreachable error
+       (``IP_RECVERR``: ``ECONNREFUSED``, type 3 code 3, from B) with
+       the sent payload (RFC 5508 REQ-4).
+   * - ``test_filter_syn_drop``
+     - ``nettl -s -C 2`` on the node; a connection from A echoes, then
+       ``iptables -A INPUT -p tcp --syn --dport <port> -j DROP``: a new
+       connect() times out, the open connection still echoes; after
+       ``-D`` a new connection echoes.
+   * - ``test_filter_icmp_limit``
+     - INPUT ``-p icmp -m limit --limit 5/s --limit-burst 5 -j ACCEPT``
+       then ``-p icmp -j DROP``: a 4 s ping flood from A (``-i 0.005``,
+       300 or more requests) gets 25 replies, +-3.
    * - ``test_router_duplex``
      - With MASQUERADE, three rounds: A runs an iperf2 client sending
        to B and one receiving from B (``-R``), 4 streams each, at the
