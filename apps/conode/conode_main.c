@@ -28,6 +28,7 @@
 #include <inttypes.h>
 #include <poll.h>
 #include <signal.h>
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -48,9 +49,12 @@
 #include <lely/can/net.h>
 #include <lely/co/csdo.h>
 #include <lely/co/dev.h>
+#include <lely/co/emcy.h>
+#include <lely/co/lss.h>
 #include <lely/co/nmt.h>
 #include <lely/co/obj.h>
 #include <lely/co/type.h>
+#include <lely/util/diag.h>
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -59,12 +63,16 @@
 #define CONODE_MAXID       127
 #define CONODE_SDO_TMO_MS  500
 #define CONODE_POLL_MAX_MS 100
+#define CONODE_NERR        8      /* entries of the error history 0x1003 */
+#define CONODE_NMAP        8      /* entries of each PDO mapping */
 
 /* Object dictionary entries of the application */
 
 #define OBJ_BOOTVAL        0x2000 /* written by the master at boot-up */
 #define OBJ_SCRATCH        0x2001 /* free for SDO tests */
 #define OBJ_COUNTER        0x2100 /* TPDO1, +1 per SYNC in OPERATIONAL */
+#define OBJ_MAP16          0x2101 /* PDO-mappable UNSIGNED16 */
+#define OBJ_MAP8           0x2102 /* PDO-mappable UNSIGNED8 */
 #define OBJ_RXVAL          0x2200 /* [id] last counter received from id */
 #define OBJ_RXCNT          0x2201 /* [id] PDOs received from id */
 #define OBJ_RXLOST         0x2202 /* [id] counter values skipped */
@@ -73,8 +81,14 @@
 #define OBJ_HBTMO          0x2205 /* [id] heartbeat timeouts of id */
 #define OBJ_HBRES          0x2206 /* [id] heartbeat timeouts resolved */
 #define OBJ_BOOTUPS        0x2207 /* [id] boot-up messages of id */
+#define OBJ_BOOTES         0x2208 /* [id] 'boot slave' error status of id */
 #define OBJ_RXRESET        0x2210 /* write non-zero to clear the PDO stats */
 #define OBJ_TXERR          0x2211 /* frames the socket did not accept */
+#define OBJ_LGOCC          0x2212 /* life guarding events occurred */
+#define OBJ_LGRES          0x2213 /* life guarding events resolved */
+#define OBJ_LSSID          0x2214 /* node-ID of the last LSS store */
+#define OBJ_ERRSET         0x2300 /* write: raise error, er << 16 | eec */
+#define OBJ_ERRCLR         0x2301 /* write: clear error eec, 0 clears all */
 
 /****************************************************************************
  * Private Types
@@ -118,6 +132,7 @@ static volatile sig_atomic_t g_stop;
 static struct timespec g_next;
 static uint8_t g_id;
 static bool g_master;
+static bool g_lelyboot;
 static uint8_t g_maxid;
 static struct conode_slave_s g_slaves[CONODE_MAXID];
 static int g_nslaves;
@@ -137,14 +152,21 @@ static co_nmt_t *g_nmt;
 
 static void conode_usage(void)
 {
-  printf("Usage: conode -i <id> [-m] [-r <id,...>] [-s <sync ms>] "
-         "[-b <hb ms>] [-c <hb timeout ms>] [-d <dev>] [slave id ...]\n"
+  printf("Usage: conode -i <id> [-m] [-L] [-r <id,...>] [-s <sync ms>] "
+         "[-b <hb ms>] [-c <hb timeout ms>] [-g <guard ms>] "
+         "[-l <life factor>] [-t <type>] [-v <vendor>] [-d <dev>] "
+         "[slave id ...]\n"
          "  -i  node-ID (1-127)\n"
          "  -m  NMT master and SYNC producer; boots the slave ids\n"
+         "  -L  boot the slaves with the CiA 302 'boot slave' process\n"
          "  -r  receive TPDO1 of these node-IDs (master: the slaves)\n"
          "  -s  SYNC period in ms (master, default 100)\n"
          "  -b  heartbeat period in ms (default 100)\n"
          "  -c  heartbeat consumer timeout in ms (master, default 500)\n"
+         "  -g  guard time in ms (default 0)\n"
+         "  -l  life time factor (default 0)\n"
+         "  -t  expected device type of the slaves (-L, default 0)\n"
+         "  -v  expected vendor-ID of the slaves (-L, default 0)\n"
          "  -d  SocketCAN interface (default can0)\n");
 }
 
@@ -204,6 +226,26 @@ static FAR const char *conode_state_name(co_unsigned8_t st)
       default:
         return "UNKNOWN";
     }
+}
+
+/****************************************************************************
+ * Name: conode_diag, conode_diag_at
+ *
+ * Description:
+ *   Drop the diagnostic messages of Lely, the console carries only the
+ *   conode lines.
+ *
+ ****************************************************************************/
+
+static void conode_diag(FAR void *handle, enum diag_severity severity,
+                        int errc, FAR const char *format, va_list ap)
+{
+}
+
+static void conode_diag_at(FAR void *handle, enum diag_severity severity,
+                           int errc, FAR const struct floc *at,
+                           FAR const char *format, va_list ap)
+{
 }
 
 /****************************************************************************
@@ -365,7 +407,8 @@ static FAR co_sub_t *conode_od_add(uint16_t idx, uint8_t subidx,
 
   if (subidx > 0)
     {
-      co_obj_set_code(obj, idx == 0x1016 || idx >= 0x2200 ?
+      co_obj_set_code(obj, idx == 0x1003 || idx == 0x1016 ||
+                      (idx >= 0x1f81 && idx <= 0x1f85) || idx >= 0x2200 ?
                       CO_OBJECT_ARRAY : CO_OBJECT_RECORD);
     }
 
@@ -467,6 +510,133 @@ static void conode_rx_reset(void)
 }
 
 /****************************************************************************
+ * Name: conode_find_slave
+ ****************************************************************************/
+
+static FAR struct conode_slave_s *conode_find_slave(co_unsigned8_t id)
+{
+  int i;
+
+  for (i = 0; i < g_nslaves; i++)
+    {
+      if (g_slaves[i].id == id)
+        {
+          return &g_slaves[i];
+        }
+    }
+
+  return NULL;
+}
+
+/****************************************************************************
+ * Name: conode_err_ind
+ *
+ * Description:
+ *   Download indication of OBJ_ERRSET and OBJ_ERRCLR: raise or clear an
+ *   application error in the EMCY service.
+ *
+ ****************************************************************************/
+
+static co_unsigned32_t conode_err_ind(FAR co_sub_t *sub,
+                                      FAR struct co_sdo_req *req,
+                                      FAR void *data)
+{
+  FAR co_emcy_t *emcy = co_nmt_get_emcy(g_nmt);
+  co_unsigned32_t ac = 0;
+  uint32_t val;
+  ssize_t n;
+  int ret = 0;
+
+  if (co_sub_on_dn(sub, req, &ac) < 0)
+    {
+      return ac;
+    }
+
+  if (emcy == NULL)
+    {
+      return CO_SDO_AC_NO_DATA;
+    }
+
+  val = co_sub_get_val_u32(sub);
+  if (co_obj_get_idx(co_sub_get_obj(sub)) == OBJ_ERRSET)
+    {
+      ret = co_emcy_push(emcy, val & 0xffff, (val >> 16) & 0xff, NULL);
+    }
+  else if (val == 0)
+    {
+      ret = co_emcy_clear(emcy);
+    }
+  else
+    {
+      n = co_emcy_find(emcy, val & 0xffff);
+      if (n < 0)
+        {
+          return CO_SDO_AC_PARAM_VAL;
+        }
+
+      ret = co_emcy_remove(emcy, n);
+    }
+
+  return ret < 0 ? CO_SDO_AC_PARAM_VAL : 0;
+}
+
+/****************************************************************************
+ * Name: conode_od_map
+ *
+ * Description:
+ *   Add the unused entries of a PDO mapping object, for PDO re-mapping.
+ *
+ ****************************************************************************/
+
+static bool conode_od_map(uint16_t idx)
+{
+  bool ok = true;
+  int i;
+
+  for (i = 2; i <= CONODE_NMAP; i++)
+    {
+      ok &= conode_od_add(idx, i, CO_DEFTYPE_UNSIGNED32, 0) != NULL;
+    }
+
+  return ok;
+}
+
+/****************************************************************************
+ * Name: conode_od_boot
+ *
+ * Description:
+ *   Master: network list for the CiA 302 'boot slave' process.  Every
+ *   slave is in the list and is started by the master; its device type
+ *   and vendor-ID are compared with the expected ones (0: not checked).
+ *
+ ****************************************************************************/
+
+static bool conode_od_boot(uint32_t type, uint32_t vendor)
+{
+  bool ok = true;
+  int idx;
+  int id;
+
+  for (idx = 0x1f81; idx <= 0x1f85; idx += idx == 0x1f81 ? 3 : 1)
+    {
+      ok &= conode_od_add(idx, 0, CO_DEFTYPE_UNSIGNED8, g_maxid) != NULL;
+      for (id = 1; id <= g_maxid; id++)
+        {
+          uint32_t val = 0;
+
+          if (conode_find_slave(id) != NULL)
+            {
+              val = idx == 0x1f81 ? 0x05 : idx == 0x1f84 ? type : vendor;
+            }
+
+          ok &= conode_od_add(idx, id, CO_DEFTYPE_UNSIGNED32, val) != NULL;
+        }
+    }
+
+  return ok;
+}
+
+/****************************************************************************
  * Name: conode_od_build
  *
  * Description:
@@ -476,7 +646,8 @@ static void conode_rx_reset(void)
  *
  ****************************************************************************/
 
-static int conode_od_build(int sync_ms, int hb_ms, int hbc_ms)
+static int conode_od_build(int sync_ms, int hb_ms, int hbc_ms, int gt_ms,
+                           int ltf, uint32_t type, uint32_t vendor)
 {
   FAR co_sub_t *sub;
   bool ok = true;
@@ -490,13 +661,40 @@ static int conode_od_build(int sync_ms, int hb_ms, int hbc_ms)
 
   ok &= conode_od_add(0x1000, 0, CO_DEFTYPE_UNSIGNED32, 0) != NULL;
   ok &= conode_od_add(0x1001, 0, CO_DEFTYPE_UNSIGNED8, 0) != NULL;
+
+  /* EMCY: error history, COB-ID and inhibit time */
+
+  ok &= conode_od_add(0x1003, 0, CO_DEFTYPE_UNSIGNED8, 0) != NULL;
+  for (i = 1; i <= CONODE_NERR; i++)
+    {
+      sub = conode_od_add(0x1003, i, CO_DEFTYPE_UNSIGNED32, 0);
+      ok &= sub != NULL;
+      if (sub != NULL)
+        {
+          co_sub_set_access(sub, CO_ACCESS_RO);
+        }
+    }
+
+  ok &= conode_od_add(0x1014, 0, CO_DEFTYPE_UNSIGNED32,
+                      0x80 + g_id) != NULL;
+  ok &= conode_od_add(0x1015, 0, CO_DEFTYPE_UNSIGNED16, 0) != NULL;
+
+  /* Life guarding, used while the heartbeat time is 0 */
+
+  ok &= conode_od_add(0x100c, 0, CO_DEFTYPE_UNSIGNED16, gt_ms) != NULL;
+  ok &= conode_od_add(0x100d, 0, CO_DEFTYPE_UNSIGNED8, ltf) != NULL;
+
   ok &= conode_od_add(0x1005, 0, CO_DEFTYPE_UNSIGNED32,
                       g_master ? 0x40000080 : 0x80) != NULL;
   ok &= conode_od_add(0x1006, 0, CO_DEFTYPE_UNSIGNED32,
                       g_master ? sync_ms * 1000 : 0) != NULL;
   ok &= conode_od_add(0x1017, 0, CO_DEFTYPE_UNSIGNED16, hb_ms) != NULL;
-  ok &= conode_od_add(0x1018, 0, CO_DEFTYPE_UNSIGNED8, 1) != NULL;
+  ok &= conode_od_add(0x1018, 0, CO_DEFTYPE_UNSIGNED8, 4) != NULL;
   ok &= conode_od_add(0x1018, 1, CO_DEFTYPE_UNSIGNED32, 0x360) != NULL;
+  ok &= conode_od_add(0x1018, 2, CO_DEFTYPE_UNSIGNED32, 0xc0de) != NULL;
+  ok &= conode_od_add(0x1018, 3, CO_DEFTYPE_UNSIGNED32, 0x10002) != NULL;
+  ok &= conode_od_add(0x1018, 4, CO_DEFTYPE_UNSIGNED32,
+                      0x5e000000 + g_id) != NULL;
 
   /* Master: consume the heartbeat of every slave */
 
@@ -525,6 +723,7 @@ static int conode_od_build(int sync_ms, int hb_ms, int hbc_ms)
       ok &= conode_od_add(0x1600 + i, 1, CO_DEFTYPE_UNSIGNED32,
                           ((uint32_t)OBJ_RXVAL << 16) |
                           ((uint32_t)g_peers[i] << 8) | 0x20) != NULL;
+      ok &= conode_od_map(0x1600 + i);
     }
 
   /* TPDO1 sends the counter on every SYNC */
@@ -536,11 +735,16 @@ static int conode_od_build(int sync_ms, int hb_ms, int hbc_ms)
   ok &= conode_od_add(0x1a00, 0, CO_DEFTYPE_UNSIGNED8, 1) != NULL;
   ok &= conode_od_add(0x1a00, 1, CO_DEFTYPE_UNSIGNED32,
                       ((uint32_t)OBJ_COUNTER << 16) | 0x20) != NULL;
+  ok &= conode_od_map(0x1a00);
 
   /* NMT startup: master boots itself to OPERATIONAL, slaves wait */
 
   ok &= conode_od_add(0x1f80, 0, CO_DEFTYPE_UNSIGNED32,
                       g_master ? 0x01 : 0x04) != NULL;
+  if (g_lelyboot)
+    {
+      ok &= conode_od_boot(type, vendor);
+    }
 
   ok &= conode_od_add(OBJ_BOOTVAL, 0, CO_DEFTYPE_UNSIGNED32, 0) != NULL;
   ok &= conode_od_add(OBJ_SCRATCH, 0, CO_DEFTYPE_UNSIGNED32, 0) != NULL;
@@ -553,9 +757,27 @@ static int conode_od_build(int sync_ms, int hb_ms, int hbc_ms)
 
   ok &= sub != NULL;
 
+  /* Objects of other sizes to re-map the PDOs with */
+
+  sub = conode_od_add(OBJ_MAP16, 0, CO_DEFTYPE_UNSIGNED16, 0);
+  if (sub != NULL)
+    {
+      co_sub_set_pdo_mapping(sub, 1);
+    }
+
+  ok &= sub != NULL;
+
+  sub = conode_od_add(OBJ_MAP8, 0, CO_DEFTYPE_UNSIGNED8, 0);
+  if (sub != NULL)
+    {
+      co_sub_set_pdo_mapping(sub, 1);
+    }
+
+  ok &= sub != NULL;
+
   /* Per-node PDO statistics and NMT view, sub-index = node-ID */
 
-  for (i = OBJ_RXVAL; i <= OBJ_BOOTUPS; i++)
+  for (i = OBJ_RXVAL; i <= OBJ_BOOTES; i++)
     {
       int id;
 
@@ -580,27 +802,23 @@ static int conode_od_build(int sync_ms, int hb_ms, int hbc_ms)
 
   ok &= conode_od_add(OBJ_RXRESET, 0, CO_DEFTYPE_UNSIGNED8, 0) != NULL;
   ok &= conode_od_add(OBJ_TXERR, 0, CO_DEFTYPE_UNSIGNED32, 0) != NULL;
+  ok &= conode_od_add(OBJ_LGOCC, 0, CO_DEFTYPE_UNSIGNED32, 0) != NULL;
+  ok &= conode_od_add(OBJ_LGRES, 0, CO_DEFTYPE_UNSIGNED32, 0) != NULL;
+  ok &= conode_od_add(OBJ_LSSID, 0, CO_DEFTYPE_UNSIGNED8, 0) != NULL;
 
-  return ok ? 0 : -1;
-}
+  /* Application errors raised and cleared over SDO */
 
-/****************************************************************************
- * Name: conode_find_slave
- ****************************************************************************/
-
-static FAR struct conode_slave_s *conode_find_slave(co_unsigned8_t id)
-{
-  int i;
-
-  for (i = 0; i < g_nslaves; i++)
+  for (i = OBJ_ERRSET; i <= OBJ_ERRCLR; i++)
     {
-      if (g_slaves[i].id == id)
+      sub = conode_od_add(i, 0, CO_DEFTYPE_UNSIGNED32, 0);
+      ok &= sub != NULL;
+      if (sub != NULL)
         {
-          return &g_slaves[i];
+          co_sub_set_dn_ind(sub, conode_err_ind, NULL);
         }
     }
 
-  return NULL;
+  return ok ? 0 : -1;
 }
 
 /****************************************************************************
@@ -636,10 +854,94 @@ static void conode_on_st(FAR co_nmt_t *nmt, co_unsigned8_t id,
         }
     }
 
+  /* The 'boot slave' process of Lely starts from co_nmt_on_st() */
+
+  if (g_lelyboot)
+    {
+      co_nmt_on_st(nmt, id, st);
+      return;
+    }
+
   slave = conode_find_slave(id);
   if (g_master && slave != NULL && st == CO_NMT_ST_BOOTUP)
     {
       slave->pending = true;
+    }
+}
+
+/****************************************************************************
+ * Name: conode_on_boot
+ *
+ * Description:
+ *   The 'boot slave' process of a slave ended with error status es
+ *   ('A'..'O'), 0 on success.
+ *
+ ****************************************************************************/
+
+static void conode_on_boot(FAR co_nmt_t *nmt, co_unsigned8_t id,
+                           co_unsigned8_t st, char es, FAR void *data)
+{
+  printf("conode: boot %u %s status %c\n", id, es == 0 ? "PASS" : "FAIL",
+         es == 0 ? '0' : es);
+  if (id <= g_maxid)
+    {
+      co_dev_set_val_u32(g_dev, OBJ_BOOTES, id, es == 0 ? '0' : es);
+    }
+}
+
+/****************************************************************************
+ * Name: conode_on_lg
+ *
+ * Description:
+ *   Life guarding event: the master stopped guarding this node, or
+ *   guards it again.
+ *
+ ****************************************************************************/
+
+static void conode_on_lg(FAR co_nmt_t *nmt, int state, FAR void *data)
+{
+  uint16_t idx = state == CO_NMT_EC_OCCURRED ? OBJ_LGOCC : OBJ_LGRES;
+
+  printf("conode: lg %s\n",
+         state == CO_NMT_EC_OCCURRED ? "occurred" : "resolved");
+  co_dev_set_val_u32(g_dev, idx, 0, co_dev_get_val_u32(g_dev, idx, 0) + 1);
+  co_nmt_on_lg(nmt, state);
+}
+
+/****************************************************************************
+ * Name: conode_on_store
+ *
+ * Description:
+ *   LSS store configuration: there is no non-volatile memory, the
+ *   node-ID is only recorded.
+ *
+ ****************************************************************************/
+
+static int conode_on_store(FAR co_lss_t *lss, co_unsigned8_t id,
+                           co_unsigned16_t rate, FAR void *data)
+{
+  printf("conode: lss store %u\n", id);
+  co_dev_set_val_u8(g_dev, OBJ_LSSID, 0, id);
+  return 0;
+}
+
+/****************************************************************************
+ * Name: conode_on_cs
+ *
+ * Description:
+ *   Lely creates the LSS service anew on NMT reset communication: set
+ *   its store indication again.
+ *
+ ****************************************************************************/
+
+static void conode_on_cs(FAR co_nmt_t *nmt, co_unsigned8_t cs,
+                         FAR void *data)
+{
+  FAR co_lss_t *lss = co_nmt_get_lss(nmt);
+
+  if (cs == CO_NMT_CS_RESET_COMM && lss != NULL)
+    {
+      co_lss_set_store_ind(lss, conode_on_store, NULL);
     }
 }
 
@@ -866,6 +1168,10 @@ int main(int argc, FAR char *argv[])
   int sync_ms = 100;
   int hb_ms = 100;
   int hbc_ms = 500;
+  int gt_ms = 0;
+  int ltf = 0;
+  uint32_t type = 0;
+  uint32_t vendor = 0;
   int ret = EXIT_FAILURE;
   int opt;
   int n;
@@ -873,6 +1179,7 @@ int main(int argc, FAR char *argv[])
 
   g_id = 0;
   g_master = false;
+  g_lelyboot = false;
   g_nslaves = 0;
   g_npeers = 0;
   g_maxid = 1;
@@ -885,7 +1192,7 @@ int main(int argc, FAR char *argv[])
   g_txerrno = 0;
 
   optind = 1;
-  while ((opt = getopt(argc, argv, "i:mr:s:b:c:d:")) != -1)
+  while ((opt = getopt(argc, argv, "i:mLr:s:b:c:g:l:t:v:d:")) != -1)
     {
       switch (opt)
         {
@@ -913,6 +1220,26 @@ int main(int argc, FAR char *argv[])
             hbc_ms = atoi(optarg);
             break;
 
+          case 'L':
+            g_lelyboot = true;
+            break;
+
+          case 'g':
+            gt_ms = atoi(optarg);
+            break;
+
+          case 'l':
+            ltf = atoi(optarg);
+            break;
+
+          case 't':
+            type = strtoul(optarg, NULL, 0);
+            break;
+
+          case 'v':
+            vendor = strtoul(optarg, NULL, 0);
+            break;
+
           case 'd':
             ifname = optarg;
             break;
@@ -938,8 +1265,9 @@ int main(int argc, FAR char *argv[])
     }
 
   if (g_id < 1 || g_id > CONODE_MAXID || g_npeers < 0 || g_nslaves < 0 ||
-      (!g_master && g_nslaves > 0) || sync_ms < 0 || hb_ms < 0 ||
-      hbc_ms < 0)
+      (!g_master && (g_nslaves > 0 || g_lelyboot)) || sync_ms < 0 ||
+      hb_ms < 0 || hbc_ms < 0 || gt_ms < 0 || gt_ms > UINT16_MAX ||
+      ltf < 0 || ltf > UINT8_MAX)
     {
       conode_usage();
       return EXIT_FAILURE;
@@ -967,6 +1295,8 @@ int main(int argc, FAR char *argv[])
     }
 
   setvbuf(stdout, NULL, _IONBF, 0);
+  diag_set_handler(conode_diag, NULL);
+  diag_at_set_handler(conode_diag_at, NULL);
 
   memset(&act, 0, sizeof(act));
   act.sa_handler = conode_sigterm;
@@ -989,11 +1319,16 @@ int main(int argc, FAR char *argv[])
   clock_gettime(CLOCK_MONOTONIC, &now);
   can_net_set_time(net, &now);
 
-  if (conode_od_build(sync_ms, hb_ms, hbc_ms) < 0)
+  if (conode_od_build(sync_ms, hb_ms, hbc_ms, gt_ms, ltf, type,
+                      vendor) < 0)
     {
       printf("conode: FAIL object dictionary\n");
       goto errout;
     }
+
+  /* A slave is also an LSS slave */
+
+  co_dev_set_lss(g_dev, !g_master);
 
   g_nmt = co_nmt_create(net, g_dev);
   if (g_nmt == NULL)
@@ -1002,7 +1337,9 @@ int main(int argc, FAR char *argv[])
       goto errout;
     }
 
-  for (i = 0; i < g_nslaves; i++)
+  /* The 'boot slave' process of Lely has its own SDO clients */
+
+  for (i = 0; i < g_nslaves && !g_lelyboot; i++)
     {
       g_slaves[i].sdo = co_csdo_create(net, NULL, g_slaves[i].id);
       if (g_slaves[i].sdo == NULL || co_csdo_start(g_slaves[i].sdo) < 0)
@@ -1017,6 +1354,12 @@ int main(int argc, FAR char *argv[])
   co_nmt_set_st_ind(g_nmt, conode_on_st, NULL);
   co_nmt_set_hb_ind(g_nmt, conode_on_hb, NULL);
   co_nmt_set_sync_ind(g_nmt, conode_on_sync, NULL);
+  co_nmt_set_lg_ind(g_nmt, conode_on_lg, NULL);
+  co_nmt_set_cs_ind(g_nmt, conode_on_cs, NULL);
+  if (g_lelyboot)
+    {
+      co_nmt_set_boot_ind(g_nmt, conode_on_boot, NULL);
+    }
 
   printf("conode: node %u %s running\n", g_id,
          g_master ? "master" : "slave");
@@ -1040,7 +1383,7 @@ int main(int argc, FAR char *argv[])
           can_net_recv(net, &msg);
         }
 
-      if (g_master)
+      if (g_master && !g_lelyboot)
         {
           conode_boot_poll();
         }

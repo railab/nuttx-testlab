@@ -315,10 +315,12 @@ with ``/`` in place of the ifname, e.g. ``cantl -s /dev/can0 ...``.
 ~~~~~~~~~~~~~~~
 
 ``conode`` (``CONFIG_TESTLAB_CONODE``, Lely CANopen with ``CSDO``,
-``MASTER``, ``RPDO``, ``TPDO``, ``SYNC``) is a SocketCAN CANopen node::
+``MASTER``, ``RPDO``, ``TPDO``, ``SYNC``, ``EMCY``, ``NG``, ``LSS``,
+``NMTBOOT``, ``NMTCFG``) is a SocketCAN CANopen node::
 
-   conode -i id [-m] [-r id,...] [-s sync_ms] [-b hb_ms] [-c hbc_ms]
-          [-d ifname] [slave_id ...]
+   conode -i id [-m] [-L] [-r id,...] [-s sync_ms] [-b hb_ms]
+          [-c hbc_ms] [-g guard_ms] [-l life_factor] [-t type]
+          [-v vendor] [-d ifname] [slave_id ...]
 
 - Every node: heartbeat ``-b`` ms (default 100), TPDO1 ``0x180 + id``
   on each SYNC with a counter (``0x2100``, +1 per SYNC in OPERATIONAL);
@@ -327,13 +329,24 @@ with ``/`` in place of the ifname, e.g. ``cantl -s /dev/can0 ...``.
   consumer for each slave (``-c``, default 500 ms). On a slave's boot-up
   it writes ``0x2000`` = ``boots << 16 | id << 8 | slave`` over SDO,
   reads it back and sends NMT start. ``-r`` defaults to the slaves.
+  With ``-L`` it runs the CiA 302 'boot slave' process instead,
+  expecting device type ``-t`` and vendor-ID ``-v`` (0: any);
+  ``0x2208[id]`` is the error status of node ``id`` (``'0'``: booted).
+- Slave: LSS slave (``0x2214``: node-ID of the last LSS store); life
+  guarding with ``-g``/``-l`` (``0x100C``/``0x100D``) while ``-b`` is 0,
+  ``0x2212``/``0x2213`` count the events occurred/resolved.
+- EMCY producer (``0x1003``, ``0x1014``, ``0x1015``): writing
+  ``er << 16 | eec`` to ``0x2300`` raises an error, writing ``eec`` to
+  ``0x2301`` clears it (0: all). ``0x2101`` (16 bit) and ``0x2102``
+  (8 bit) are PDO-mappable; PDO mappings have 8 entries.
 - Objects indexed by node-ID: ``0x2201``/``0x2202``/``0x2203`` PDOs
   received/skipped/not increasing, ``0x2204`` last NMT state,
   ``0x2205``/``0x2206`` heartbeat timeouts/recoveries, ``0x2207``
   boot-ups; ``0x2210`` non-zero clears the PDO counts; ``0x2211``
   frames the socket did not accept; ``0x2001`` is free.
 - Console: ``conode: st <id> <state>``, ``conode: hb <id>
-  timeout|resolved``, ``conode: boot <id> PASS|FAIL ...``. SIGTERM
+  timeout|resolved``, ``conode: boot <id> PASS|FAIL ...``, ``conode:
+  lg occurred|resolved``, ``conode: lss store <id>``. SIGTERM
   prints ``conode: PASS|FAIL rx=<n> lost=<n> bad=<n> txerr=<n>
   errno=<n>`` and exits.
 
@@ -894,7 +907,8 @@ Host SocketCAN bus (can-bus)
 all nodes and the host share it as one bus. ``can-bus`` nodes use
 SocketCAN (``ifup can0``), ``can-char`` nodes the CAN character driver
 (``/dev/can0``). All CAN defconfigs also build the Lely CANopen examples
-``coslave`` and ``comaster``; lely-core is downloaded at build time from
+``coslave`` and ``comaster``, the ``can-bus`` ones also ``conode``;
+lely-core is downloaded at build time from
 ``CONFIG_CANUTILS_LELYCANOPEN_URL``, pinned to a commit.
 The ``canopen-net`` scenario runs four sim nodes from one defconfig,
 ``boards/sim/sim/sim/configs/canopen-net`` (``conode``,

@@ -10,6 +10,9 @@ config TESTLAB_CONODE
 	depends on CANUTILS_LELYCANOPEN_CSDO && CANUTILS_LELYCANOPEN_MASTER
 	depends on CANUTILS_LELYCANOPEN_RPDO && CANUTILS_LELYCANOPEN_TPDO
 	depends on CANUTILS_LELYCANOPEN_SYNC
+	depends on CANUTILS_LELYCANOPEN_EMCY && CANUTILS_LELYCANOPEN_NG
+	depends on CANUTILS_LELYCANOPEN_LSS && CANUTILS_LELYCANOPEN_NMTBOOT
+	depends on CANUTILS_LELYCANOPEN_NMTCFG && CANUTILS_LELYCANOPEN_DIAG
 	select NETUTILS_NETLIB
 	---help---
 		CANopen node on SocketCAN built on Lely CANopen.  Node-ID and
@@ -17,6 +20,9 @@ config TESTLAB_CONODE
 		slaves (SDO, NMT start), consumes their heartbeats and produces
 		SYNC; every node sends a counter in TPDO1 on each SYNC and
 		checks the counters it receives from its peers.
+		A slave is also an LSS slave, an EMCY producer (errors are
+		raised over SDO) and supports life guarding; the master can
+		boot its slaves with the CiA 302 'boot slave' process.
 
 if TESTLAB_CONODE
 

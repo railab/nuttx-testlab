@@ -175,6 +175,13 @@ class HostBus:
         """
         self.net.send_message(can_id, data)
 
+    def rtr(self, can_id: int) -> None:
+        """Send one remote frame (DLC 0).
+
+        :param can_id: CAN ID
+        """
+        self.net.send_message(can_id, b"", remote=True)
+
     def nmt(self, cs: int, node_id: int) -> None:
         """Send an NMT command.
 

@@ -1375,6 +1375,74 @@ as the ``can`` module.
      - Every frame ``coslave`` sends during NMT start, 5 SYNCs and an
        SDO upload is a classic CAN frame.
 
+``can`` CANopen services
+------------------------
+
+Source: ``ntfc/tests/can/test_canopen_services.py``. ``conode`` on
+node 0 (slave node-ID 2, or master node-ID 1) against the host:
+EMCY, node and life guarding, PDO re-mapping and the master's
+'boot slave' identity check. Errors are raised and cleared over SDO
+(``0x2300``, ``0x2301``). Sessions: ``sim-can-bus``,
+``qemu-intel64-can-bus``, ``qemu-armv8a-can-bus``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_canopen_emcy_error``
+     - One 8-byte EMCY on ``0x082`` with the error code and error
+       register; ``0x1001`` has the generic and the error's bit,
+       ``0x1003`` records the code.
+   * - ``test_canopen_emcy_reset``
+     - Clearing one of two errors leaves its bit out of ``0x1001``;
+       clearing the last one sends EMCY ``0x0000`` and ``0x1001`` is 0.
+   * - ``test_canopen_emcy_history``
+     - ``0x1003`` lists three errors newest first; writing 1 to
+       sub-index 0 aborts with ``0x06090030``, writing 0 empties it.
+   * - ``test_canopen_emcy_inhibit_time``
+     - With ``0x1015`` = 500 ms two EMCY are at least 500 ms apart;
+       with 0 they follow each other at once.
+   * - ``test_canopen_emcy_rtr``
+     - Remote frames on ``0x082`` are not answered.
+   * - ``test_canopen_guard_response``
+     - Each guarding RTR on ``0x702`` is answered with the NMT state;
+       the toggle bit starts at 0, alternates across an NMT start and
+       is 0 again after NMT reset communication.
+   * - ``test_canopen_guard_heartbeat``
+     - With a heartbeat time the node sends only heartbeats: no
+       guarding response, no life guarding event.
+   * - ``test_canopen_life_guarding_event``
+     - An OPERATIONAL slave guarded every 100 ms (life time 300 ms)
+       reports no event; once guarding stops it reports one event,
+       enters PRE-OPERATIONAL, and the next RTR resolves the event.
+   * - ``test_canopen_life_guarding_emcy``
+     - EMCY ``0x8130`` with the communication error bit follows the
+       last RTR by the life time, once; EMCY ``0x0000`` when guarding
+       resumes.
+   * - ``test_canopen_life_guarding_first_rtr``
+     - A slave with a guard time that was never guarded reports no
+       life guarding event and sends no EMCY.
+   * - ``test_canopen_tpdo_remap``
+     - TPDO1 re-mapped in PRE-OPERATIONAL to a 16-bit, the counter and
+       an 8-bit object is sent as 7 bytes with those values.
+   * - ``test_canopen_rpdo_remap``
+     - RPDO1 re-mapped to a 16-bit and an 8-bit object writes both
+       from a 3-byte PDO.
+   * - ``test_canopen_pdo_map_object_abort``
+     - Mapping a non-mappable object aborts with ``0x06040041``, a
+       missing one with ``0x06020000`` (TPDO and RPDO, in
+       PRE-OPERATIONAL and OPERATIONAL).
+   * - ``test_canopen_pdo_map_length_abort``
+     - Enabling a mapping of 80 bits aborts with ``0x06040042``; 64
+       bits are accepted (TPDO and RPDO, in PRE-OPERATIONAL and
+       OPERATIONAL).
+   * - ``test_canopen_master_boot_identity``
+     - The master (``-L``) starts the host slave when ``0x1F84`` and
+       ``0x1F85`` are 0 or match its ``0x1000`` and ``0x1018:1``; on a
+       mismatch the boot ends with status C or D and no NMT start.
+
 ``canopen`` network
 -------------------
 
