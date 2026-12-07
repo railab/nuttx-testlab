@@ -21,7 +21,9 @@ Pipes and FIFOs live in the pseudo file system, tmpfs is mounted at
 ``/mnt/tmp`` and a FAT volume is made on a RAM disk (``mkrd``,
 ``mkfatfs``) and mounted at ``/mnt/fat``.  Expectations are quoted from
 POSIX.1-2024 (pubs.opengroup.org); where POSIX says nothing (umount),
-the Linux interface is the reference.
+the Linux interface is the reference.  Checks with a second task group
+start it with ``task_create()`` (flat builds) or ``posix_spawnp()`` of
+``fstl`` (kernel builds).
 """
 
 import pytest
@@ -31,6 +33,9 @@ TMP = "/mnt/tmp"
 FAT = "/mnt/fat"
 RAMDISK_MINOR = 7
 RAMDISK_SECTORS = 2048  # 1 MiB of 512-byte sectors
+CWD_MNT = "/mnt/tlcwd"
+SHM_NAME = "/tlshm"
+SHM_OBJECT = 65536  # fstl FSTL_SHM_SIZE
 
 FAT_CACHE_BUG = (
     "fs/fat/fs_fat32.h:949: every open of a file has its own sector "
@@ -47,6 +52,23 @@ FAT_RMDIR_BUG = (
     "is full of deleted entries (no DIR0_ALLEMPTY entry) is scanned to "
     "the end of its cluster chain and rmdir() fails with ENOSPC instead "
     "of removing the empty directory"
+)
+TMPFS_MAP_GROW_BUG = (
+    "fs/tmpfs/fs_tmpfs.c:446: tmpfs_realloc_file() returns -ENOMEM while "
+    "the file is mapped (tfo_maps > 0) and the new size is above the "
+    "current allocation (tfo_alloc), so ftruncate() cannot extend a "
+    "mapped file; POSIX ftruncate() has no ENOMEM error"
+)
+TMPFS_KERNEL_MMAP_BUG = (
+    "fs/tmpfs/fs_tmpfs.c:2605: tmpfs_mmap() returns the kernel heap "
+    "address of the file data (tfo_data) as the mapping; in a kernel "
+    "build the process cannot access it and gets a page fault on the "
+    "first reference, which NTFC takes as a crash and reboots the node"
+)
+SHM_GROW_BUG = (
+    "fs/shm/shmfs.c:357: shmfs_truncate() returns -EBUSY whenever the "
+    "object is mapped (nmaps > 0), so ftruncate() cannot set the size of "
+    "a mapped shared memory object; POSIX ftruncate() has no EBUSY error"
 )
 
 
@@ -431,3 +453,197 @@ def test_fat_statfs(fat: str) -> None:
     assert int(got["bsize"]) % 512 == 0 and int(got["bsize"]) > 0, got
     assert 0 < int(got["blocks"]) <= RAMDISK_SECTORS, got
     assert int(got["bfree"]) <= int(got["blocks"]), got
+
+
+# tmpfs file offsets and references
+
+
+def test_tmpfs_offset_limits(tmpdir: str) -> None:
+    """lseek() and pwrite() at the off_t limits fail and change nothing.
+
+    POSIX lseek(): "[EINVAL] ... the resulting file offset would be
+    negative for a regular file"; "[EOVERFLOW] The resulting file offset
+    would be a value which cannot be represented correctly in an object of
+    type off_t"; on error "the file offset shall remain unchanged".
+    pwrite(): "[EFBIG] The file is a regular file, nbyte is greater than
+    0, and the starting position is greater than or equal to the offset
+    maximum established in the open file description associated with
+    fildes."  The file size is unchanged.
+    """
+    fstl_pass(f"offs {tmpdir}/o.bin")
+
+
+def test_tmpfs_unlink_256_opens(tmpdir: str) -> None:
+    """A file open 256 times by two tasks survives unlink() and reuse.
+
+    Two task groups open the file 128 times each, it is unlinked and a
+    new file of the same name is created.  POSIX unlink(): "If one or
+    more processes have such a reference to the file when the last link
+    is removed, the link shall be removed before unlink() returns, but
+    the removal of the file contents shall be postponed until there are
+    no such references to the file."  <sys/stat.h>: "The st_nlink value
+    shall be the number of hard links to the file within the file system
+    in which the file resides."
+    """
+    fstl_pass(f"refs {tmpdir}/r.bin")
+
+
+# Memory mappings
+
+
+def _skip_tmpfs_mmap() -> None:
+    """Skip a tmpfs mapping test where the mapping faults the process."""
+    if kv("CONFIG_BUILD_KERNEL"):
+        pytest.skip(TMPFS_KERNEL_MMAP_BUG)
+
+
+def test_mmap_anon_partial_unmap() -> None:
+    """munmap() of the last page of an anonymous mapping keeps the rest.
+
+    Three pages ``MAP_PRIVATE|MAP_ANONYMOUS``.  POSIX munmap(): "The
+    munmap() function shall remove any mappings for those entire pages
+    containing any part of the address space of the process starting at
+    addr and continuing for len bytes."  The pages before addr are not
+    part of that range and keep their contents.
+    """
+    fstl_pass("anonunmap")
+
+
+def test_tmpfs_munmap_shared_page(tmpdir: str) -> None:
+    """munmap() of one page of a shared file mapping keeps the file size.
+
+    POSIX munmap(): it removes "any mappings for those entire pages
+    containing any part of the address space ... starting at addr and
+    continuing for len bytes"; mmap(): "The mmap() function shall add an
+    extra reference to the file associated with the file descriptor
+    fildes ... This reference shall be removed when there are no more
+    mappings to the file."  Removing a mapping does not change the file.
+    """
+    _skip_tmpfs_mmap()
+    fstl_pass(f"mapshrink {tmpdir}/s.bin")
+
+
+@pytest.mark.xfail(strict=True, reason=TMPFS_MAP_GROW_BUG)
+def test_tmpfs_grow_mapped(tmpdir: str) -> None:
+    """A file with a 4 KiB shared mapping grows to 64 KiB.
+
+    POSIX ftruncate(): "If the file previously was smaller than this
+    size, ftruncate() shall increase the size of the file. If the file
+    size is increased, the extended area shall appear as if it were
+    zero-filled." (its errors list no ENOMEM).  A pwrite() at 32 KiB
+    succeeds; mmap(): "If MAP_SHARED is specified, write references
+    shall change the underlying object", so read() returns what was
+    stored through the mapping.
+    """
+    _skip_tmpfs_mmap()
+    fstl_pass(f"mapgrow {tmpdir}/g.bin")
+
+
+@pytest.mark.dep_config("CONFIG_FS_RAMMAP")
+def test_fat_msync_readonly(fatdir: str) -> None:
+    """msync(MS_SYNC) of a read-only shared mapping of a FAT file.
+
+    The file is open ``O_RDONLY`` and mapped ``PROT_READ``,
+    ``MAP_SHARED``.  POSIX msync(): "The msync() function shall write
+    all modified data to permanent storage locations, if any"; "Upon
+    successful completion, msync() shall return 0"; none of its errors
+    applies.
+    """
+    fstl_pass(f"write {fatdir}/M.BIN 4096")
+    fstl_pass(f"msyncro {fatdir}/M.BIN")
+
+
+# Current directory
+
+
+def test_vfs_fchdir_file(tmpdir: str) -> None:
+    """fchdir() of a regular file fails with ENOTDIR.
+
+    POSIX fchdir(): "[ENOTDIR] The open file descriptor fildes does not
+    refer to a directory."
+    """
+    fstl_pass(f"write {tmpdir}/f 16")
+    fstl_pass(f"err fchdir {tmpdir}/f ENOTDIR")
+
+
+def test_vfs_cwd_rename_parent(tmpdir: str) -> None:
+    """rename() of a parent of the current directory moves it.
+
+    POSIX getcwd(): "The getcwd() function shall place an absolute
+    pathname of the current working directory in the array pointed to by
+    buf"; rename() changes the name of the parent, not the directory, so
+    getcwd() gives the new path and relative paths resolve in it.
+    """
+    got = fstl_pass(f"cwdmv {tmpdir}")
+    assert got["cwd"] == f"{tmpdir}/c/b", got
+
+
+def test_tmpfs_umount_cwd(tmpfs: str) -> None:
+    """umount() of a tmpfs that holds the current directory: EBUSY.
+
+    POSIX has no umount; Linux umount(2): "[EBUSY] target could not be
+    unmounted because it is busy."  The file system stays mounted and is
+    unmounted once the current directory is elsewhere.
+    """
+    fstl_pass(f"cwdumount {CWD_MNT}")
+    assert CWD_MNT not in run("mount")
+
+
+# procfs
+
+
+@pytest.mark.dep_config("CONFIG_FS_PROCFS")
+def test_procfs_readdir_after_exit() -> None:
+    """readdir() of /proc lists everything after a task has ended.
+
+    /proc is opened while a child task runs; the child exits and is
+    reaped before the directory is read.  POSIX readdir(): a directory
+    stream is "an ordered sequence of all the directory entries in a
+    particular directory"; "If a file is removed from or added to the
+    directory after the most recent call to opendir() or rewinddir(),
+    whether a subsequent call to readdir() returns an entry for that file
+    is unspecified."  The other entries (the caller's PID, ``uptime``,
+    ``meminfo``) are listed.
+    """
+    names = [
+        name
+        for name in ("uptime", "meminfo")
+        if not kv(f"CONFIG_FS_PROCFS_EXCLUDE_{name.upper()}")
+    ]
+    fstl_pass(f"procrd {' '.join(names)}")
+
+
+# Shared memory objects
+
+
+@pytest.mark.dep_config("CONFIG_FS_SHMFS")
+def test_shm_exit_mapped() -> None:
+    """Processes that exit with a mapped, unlinked object free it.
+
+    Each child creates a 64 KiB object, maps it, unlinks it and exits
+    without munmap(); more rounds than the page pool holds all succeed.
+    POSIX _exit(): "Memory mappings that were created in the process
+    shall be unmapped before the process is destroyed."  shm_unlink():
+    "If one or more references to the shared memory object exist when the
+    object is unlinked, the name shall be removed before shm_unlink()
+    returns, but the removal of the memory object contents shall be
+    postponed until all open and map references to the shared memory
+    object have been removed."
+    """
+    pool = int(kv("CONFIG_ARCH_PGPOOL_SIZE") or 0)
+    if not pool:
+        pool = 4 * 1024 * 1024
+    rounds = pool // SHM_OBJECT + 8
+    fstl_pass(f"shmexit {SHM_NAME} {rounds}", timeout=170)
+
+
+@pytest.mark.dep_config("CONFIG_FS_SHMFS")
+@pytest.mark.xfail(strict=True, reason=SHM_GROW_BUG)
+def test_shm_grow_mapped() -> None:
+    """ftruncate() of a mapped shared memory object to a larger size.
+
+    POSIX ftruncate(): "If fildes refers to a shared memory object,
+    ftruncate() shall set the size of the shared memory object to
+    length."  Its errors list no EBUSY.  The mapping keeps its data.
+    """
+    fstl_pass(f"shmgrow {SHM_NAME}g")

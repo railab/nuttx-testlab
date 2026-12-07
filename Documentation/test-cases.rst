@@ -2391,6 +2391,9 @@ pattern; ``bin/`` holds the loadable programs ``elftl``, ``elfsym`` and
        and read back after mounting again.
    * - ``test_v9fs_getpath``
      - ``fcntl(F_GETPATH)`` of an open file returns its full path.
+   * - ``test_v9fs_msync_readonly``
+     - ``msync(MS_SYNC)`` of a ``PROT_READ``, ``MAP_SHARED`` mapping of
+       a file open ``O_RDONLY`` returns 0; the host file is unchanged.
    * - ``test_v9fs_elf_bad_section``
      - A copy of ``elftl`` with a section header ``sh_addralign`` of 3
        (``align``) or an ``sh_size`` beyond the file (``size``) is
@@ -2415,6 +2418,10 @@ pattern; ``bin/`` holds the loadable programs ``elftl``, ``elfsym`` and
      - ``elftl stack``: stack size within 256 bytes below
        ``CONFIG_TESTLAB_ELFTL_STACKSIZE``, priority
        ``CONFIG_TESTLAB_ELFTL_PRIORITY``.
+   * - ``test_v9fs_elf_cwd``
+     - ``fstl`` changes to the work directory and spawns ``elftl``
+       (``posix_spawnp``); ``getcwd()`` gives that directory and a
+       relative path opens a file in it.
    * - ``test_v9fs_elf_symbols``
      - ``elfsym`` (calls ``getpid``, ``gettid``, ``putchar``) loads and
        prints ``elfsym: PASS``.
@@ -2529,6 +2536,48 @@ sessions as the ``fs`` module.
    * - ``test_fat_statfs``
      - ``statfs`` of the FAT volume: a block size that is a multiple of
        512, at most 2048 blocks, ``bfree`` not above ``blocks``.
+   * - ``test_tmpfs_offset_limits``
+     - ``lseek(fd, -1, SEEK_SET)`` fails with ``EINVAL``, a
+       ``SEEK_CUR`` beyond the largest ``off_t`` with ``EOVERFLOW`` and
+       ``pwrite`` at the largest ``off_t`` with ``EFBIG``; offset and
+       size are unchanged.
+   * - ``test_tmpfs_unlink_256_opens``
+     - Two task groups open a file 128 times each; after ``unlink`` and
+       a new file of the same name, all 256 descriptors read the old
+       data with ``st_nlink`` 0 and the new file holds the new data.
+   * - ``test_mmap_anon_partial_unmap``
+     - Three pages ``MAP_PRIVATE|MAP_ANONYMOUS``: ``munmap`` of the last
+       page returns 0, the first two keep their data, ``munmap`` of them
+       returns 0.
+   * - ``test_tmpfs_munmap_shared_page``
+     - ``munmap`` of the second page of a ``MAP_SHARED`` two-page tmpfs
+       file keeps its size, the first page and the file data.
+   * - ``test_tmpfs_grow_mapped``
+     - With a 4 KiB ``MAP_SHARED`` mapping, ``ftruncate`` to 64 KiB and
+       ``pwrite`` at 32 KiB succeed; the gap reads as zeros and
+       ``read`` returns what was stored through the mapping.
+   * - ``test_fat_msync_readonly``
+     - As ``test_v9fs_msync_readonly``, on FAT.
+   * - ``test_vfs_fchdir_file``
+     - ``fchdir`` of a regular file fails with ``ENOTDIR``.
+   * - ``test_vfs_cwd_rename_parent``
+     - After ``rename`` of a parent of the current directory,
+       ``getcwd`` gives the new path and a relative ``open`` creates the
+       file there.
+   * - ``test_tmpfs_umount_cwd``
+     - ``umount`` of a tmpfs that holds the current directory fails with
+       ``EBUSY`` and the mount stays; after ``chdir("/")`` it succeeds.
+   * - ``test_procfs_readdir_after_exit``
+     - ``/proc`` opened while a child runs; after the child is reaped,
+       ``readdir`` to the end lists the caller's PID, ``uptime`` and
+       ``meminfo``.
+   * - ``test_shm_exit_mapped``
+     - More rounds than the page pool holds: each child creates a 64 KiB
+       shared memory object, maps and unlinks it and exits without
+       ``munmap``; every round succeeds.
+   * - ``test_shm_grow_mapped``
+     - ``ftruncate`` of a mapped 64 KiB shared memory object to 128 KiB
+       succeeds and sets the size; the mapping keeps its data.
 
 ``fs`` record locks
 -------------------

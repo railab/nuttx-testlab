@@ -877,6 +877,23 @@ def test_v9fs_getpath(work: Tuple[Path, str]) -> None:
     fstl_pass(f"path {node}/sub/file.txt")
 
 
+@pytest.mark.dep_config("CONFIG_FS_RAMMAP")
+def test_v9fs_msync_readonly(work: Tuple[Path, str]) -> None:
+    """msync(MS_SYNC) of a read-only shared mapping of a v9fs file.
+
+    The file is open ``O_RDONLY`` and mapped ``PROT_READ``,
+    ``MAP_SHARED``.  POSIX msync(): "The msync() function shall write
+    all modified data to permanent storage locations, if any"; "Upon
+    successful completion, msync() shall return 0"; none of its errors
+    applies.  The host file is unchanged.
+    """
+    host, node = work
+    data = pattern(0, 4096)
+    (host / "m.bin").write_bytes(data)
+    fstl_pass(f"msyncro {node}/m.bin")
+    assert (host / "m.bin").read_bytes() == data
+
+
 # Programs run from the share
 
 
@@ -996,6 +1013,23 @@ def test_v9fs_elf_bad_section(share: Path, field: str) -> None:
     )
     fstl_pass(f"exec {MNT}/bin/elfbad{field} ENOEXEC")
     fstl_pass(f"exec {MNT}/bin/elftl 0 exit 0")
+
+
+def test_v9fs_elf_cwd(share: Path, work: Tuple[Path, str]) -> None:
+    """A spawned program inherits the current directory.
+
+    ``fstl`` changes its directory to the work directory and runs
+    ``elftl`` with ``posix_spawnp()``; ``elftl`` checks ``getcwd()`` and
+    reads a file by a relative path.  POSIX exec: "The new process shall
+    inherit at least the following attributes from the calling process
+    image: ... Current working directory"; posix_spawn(): "The tracked
+    working directory shall begin with the current working directory of
+    the parent process".
+    """
+    _elf(share, "elftl")
+    host, node = work
+    (host / "rel.txt").write_bytes(b"tl-cwd-data")
+    fstl_pass(f"cwdexec {node} elftl 0 cwd {node} rel.txt tl-cwd-data")
 
 
 def test_v9fs_elf_symbols(share: Path) -> None:
