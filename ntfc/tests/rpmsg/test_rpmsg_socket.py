@@ -103,6 +103,26 @@ TRUNC_BUG = (
     "setting MSG_TRUNC; POSIX recvmsg(): 'the excess bytes shall be "
     "discarded, and MSG_TRUNC shall be set in the msg_flags member'"
 )
+NB_REFUSED_BUG = (
+    f"{SOCKIF}:716 rpmsg_socket_ns_unbind() sets SO_ERROR of a "
+    "non-blocking connect() that the peer refused (NS_DESTROY, nobody "
+    "listens on the name) to ECONNRESET; POSIX connect(): "
+    "'[ECONNREFUSED] The target address was not listening for "
+    "connections or refused the connection request'"
+)
+RCVTIMEO_BUG = (
+    f"{SOCKIF}:1771 rpmsg_socket_recvmsg() returns the ETIMEDOUT of "
+    "net_sem_timedwait() when SO_RCVTIMEO expires; POSIX setsockopt() "
+    "SO_RCVTIMEO: 'it shall return with a partial count or errno set "
+    "to [EAGAIN] or [EWOULDBLOCK] if no data is received'"
+)
+SNDTIMEO_BUG = (
+    f"{SOCKIF}:1442 rpmsg_socket_send_continuous() returns the "
+    "ETIMEDOUT of net_sem_timedwait() when SO_SNDTIMEO expires before "
+    "any byte was sent; POSIX setsockopt() SO_SNDTIMEO: 'it shall "
+    "return with a partial count or with errno set to [EAGAIN] or "
+    "[EWOULDBLOCK] if no data is sent'"
+)
 
 
 def _xfail(bug: str) -> pytest.MarkDecorator:
@@ -363,3 +383,126 @@ def test_rpsock_dgram_too_long() -> None:
     srv, cli = _pair("tl-dgm", "", "-m msgsize", udp=True)
     assert cli.startswith("rpsocktl: PASS msgsize"), cli
     assert srv.startswith("rpsocktl: PASS"), srv
+
+
+def test_rpsock_nonblock_connect() -> None:
+    """A non-blocking connect() completes and poll() reports it.
+
+    connect(): "If the connection cannot be established immediately and
+    O_NONBLOCK is set for the file descriptor for the socket, connect()
+    shall fail and set errno to [EINPROGRESS], but the connection
+    request shall not be aborted, and the connection shall be
+    established asynchronously."; "When the connection has been
+    established asynchronously, pselect(), select(), and poll() shall
+    indicate that the file descriptor for the socket is ready for
+    writing." getsockopt(): "SO_ERROR Reports information about error
+    status and clears it." One byte is then echoed over the socket.
+    """
+    srv, cli = _pair("tl-nbc", "", "-m nbconn -t 5")
+    assert cli.startswith("rpsocktl: PASS nbconn"), cli
+    assert srv.startswith("rpsocktl: PASS"), srv
+    assert _fields(srv).get("rx") == "1", srv
+
+
+@pytest.mark.xfail(strict=True, reason=NB_REFUSED_BUG)
+def test_rpsock_nonblock_connect_refused() -> None:
+    """A refused non-blocking connect() leaves ECONNREFUSED in SO_ERROR.
+
+    connect(): "[ECONNREFUSED] The target address was not listening for
+    connections or refused the connection request."; "If the connection
+    cannot be established immediately and O_NONBLOCK is set ...
+    connect() shall fail and set errno to [EINPROGRESS]". getsockopt():
+    "SO_ERROR Reports information about error status and clears it."
+    Nobody listens on the name: poll() returns and SO_ERROR holds
+    ``ECONNREFUSED``.
+    """
+    line = verdict(
+        1, f"rpsocktl -c {cpuname(0)} -m nbrefused -t 5 tl-nobody", CLIENT_RE
+    )
+    assert line.startswith("rpsocktl: PASS nbrefused"), line
+
+
+@pytest.mark.parametrize("size", [65536, 1048576])
+def test_rpsock_transfer_integrity(size: int) -> None:
+    """A stream carries every byte once, in order, in both directions.
+
+    socket(): "SOCK_STREAM Provides sequenced, reliable, bidirectional,
+    connection-mode byte streams". The client sends ``size`` bytes
+    while it receives their echo; each byte depends on its offset.
+
+    :param size: bytes sent each way
+    """
+    srv, cli = _pair("tl-xfer", "-t 20", f"-m xfer -n {size} -t 20")
+    assert cli.startswith(f"rpsocktl: PASS xfer tx={size} rx={size} "), cli
+    assert srv.startswith("rpsocktl: PASS"), srv
+    assert _fields(srv).get("rx") == str(size), srv
+
+
+def test_rpsock_flow_control() -> None:
+    """send() to a peer that does not read fails with EAGAIN, no loss.
+
+    send(): "[EAGAIN] or [EWOULDBLOCK] The socket's file descriptor is
+    marked O_NONBLOCK and the requested operation would block." poll():
+    "POLLOUT Normal data may be written without blocking." The server
+    reads nothing for 3 s: the client's non-blocking send() fails with
+    ``EAGAIN``, poll() reports no ``POLLOUT`` until the server reads and
+    reports it then; the server receives every byte sent, in order.
+    """
+    srv, cli = _pair("tl-flow", "-m sink -w 3 -t 20", "-m flow -t 20")
+    assert cli.startswith("rpsocktl: PASS flow"), cli
+    assert srv.startswith("rpsocktl: PASS"), srv
+    assert _fields(srv)["rx"] == _fields(cli)["tx"], (srv, cli)
+
+
+@pytest.mark.xfail(strict=True, reason=RCVTIMEO_BUG)
+def test_rpsock_recv_timeout() -> None:
+    """recv() without data fails with EAGAIN after SO_RCVTIMEO.
+
+    setsockopt(): "SO_RCVTIMEO Sets the timeout value that specifies the
+    maximum amount of time an input function waits until it completes.
+    ... If a receive operation has blocked for this much time without
+    receiving additional data, it shall return with a partial count or
+    errno set to [EAGAIN] or [EWOULDBLOCK] if no data is received."
+    Timeout 1 s on a connected socket whose peer sends nothing.
+    """
+    srv, cli = _pair("tl-rto", "", "-m rcvtimeo")
+    assert cli.startswith("rpsocktl: PASS rcvtimeo"), cli
+    assert srv.startswith("rpsocktl: PASS"), srv
+
+
+@pytest.mark.xfail(strict=True, reason=SNDTIMEO_BUG)
+def test_rpsock_send_timeout() -> None:
+    """send() to a peer that does not read ends after SO_SNDTIMEO.
+
+    setsockopt(): "SO_SNDTIMEO Sets the timeout value specifying the
+    amount of time that an output function blocks because flow control
+    prevents data from being sent. If a send operation has blocked for
+    this time, it shall return with a partial count or with errno set
+    to [EAGAIN] or [EWOULDBLOCK] if no data is sent." Timeout 1 s, 64
+    KiB to a server that reads nothing for 6 s: the first send() returns
+    a partial count, the next one fails with ``EAGAIN`` after 1 s; the
+    server receives the bytes of the partial count.
+    """
+    srv, cli = _pair("tl-sto", "-m sink -w 6 -t 20", "-m sndtimeo")
+    assert cli.startswith("rpsocktl: PASS sndtimeo"), cli
+    assert srv.startswith("rpsocktl: PASS"), srv
+    assert _fields(srv)["rx"] == _fields(cli)["ret1"], (srv, cli)
+
+
+def test_rpsock_concurrent_connections() -> None:
+    """Four connections to one name at a time each carry their own data.
+
+    listen(): "The backlog argument provides a hint to the
+    implementation which the implementation shall use to limit the
+    number of outstanding connections in the socket's listen queue."
+    socket(): "SOCK_STREAM Provides sequenced, reliable, bidirectional,
+    connection-mode byte streams". The client connects four sockets
+    (backlog 4) before the server accepts, sends 500 different bytes on
+    each and reads the echoes in reverse order.
+    """
+    srv, cli = _pair(
+        "tl-multi", "-m multi -k 4 -n 500", "-m multi -k 4 -n 500"
+    )
+    assert cli.startswith("rpsocktl: PASS multi conns=4 rx=2000 "), cli
+    assert srv.startswith("rpsocktl: PASS"), srv
+    assert _fields(srv).get("rx") == "2000", srv

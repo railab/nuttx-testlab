@@ -1691,6 +1691,32 @@ tests run ``fstl`` on both sides. Node 1 logs through
    * - ``test_rpsock_dgram_too_long``
      - A 64 KiB datagram is sent whole or fails with ``EMSGSIZE``; a
        small one still gets through.
+   * - ``test_rpsock_nonblock_connect``
+     - A non-blocking connect() returns ``EINPROGRESS``, poll() reports
+       ``POLLOUT``, ``SO_ERROR`` is 0 and a byte is echoed.
+   * - ``test_rpsock_nonblock_connect_refused``
+     - A non-blocking connect() to a name nobody listens on: poll()
+       returns and ``SO_ERROR`` is ``ECONNREFUSED``.
+   * - ``test_rpsock_transfer_integrity``
+     - 64 KiB and 1 MiB sent while their echo is received: every byte
+       arrives once, in order, both ways.
+   * - ``test_rpsock_flow_control``
+     - The server does not read for 3 s: non-blocking send() fails with
+       ``EAGAIN``, no ``POLLOUT`` until the server reads; the server
+       receives every byte sent.
+   * - ``test_rpsock_recv_timeout``
+     - recv() without data fails with ``EAGAIN`` after a 1 s
+       ``SO_RCVTIMEO``.
+   * - ``test_rpsock_send_timeout``
+     - With a 1 s ``SO_SNDTIMEO`` and a server that does not read,
+       send() returns a partial count, the next one fails with
+       ``EAGAIN`` after 1 s; the server receives the partial count.
+   * - ``test_rpsock_concurrent_connections``
+     - Four sockets connected to one listener before it accepts each
+       get their own 500 bytes echoed.
+   * - ``test_rpmsg_procfs_cpus``
+     - ``/proc/rpmsg`` of each node lists its own CPU and the other
+       node's.
    * - ``test_rpmsgfs_client_to_server``
      - 200003 bytes written on node 1 verify on node 0.
    * - ``test_rpmsgfs_server_to_client``
