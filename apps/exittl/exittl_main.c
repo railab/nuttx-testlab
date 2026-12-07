@@ -271,11 +271,20 @@ int main(int argc, FAR char *argv[])
       return EXIT_FAILURE;
     }
 
-  /* The child task must be gone within the timeout */
+  /* The child task must end within the timeout.  An ended child that is
+   * not waited for still exists for kill() (a zombie), so ask waitpid().
+   */
 
   for (waited = 0; waited < EXITTL_TIMEOUT_MS; waited += EXITTL_POLL_MS)
     {
+#ifdef CONFIG_SCHED_WAITPID
+      int status;
+      pid_t ret = waitpid(pid, &status, WNOHANG);
+
+      if (ret == pid || (ret < 0 && errno == ECHILD))
+#else
       if (kill(pid, 0) < 0 && errno == ESRCH)
+#endif
         {
           alive = false;
           break;
