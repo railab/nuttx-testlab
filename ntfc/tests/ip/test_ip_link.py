@@ -205,3 +205,32 @@ def test_link_broadcast_address() -> None:
     )
     assert ret == 0
     assert _broadcast() == "10.42.255.255"
+
+
+@pytest.mark.parametrize("node", [0, 1])
+def test_link_virtio_mac(node: int) -> None:
+    """A virtio-net node has the MAC address of the device configuration.
+
+    VIRTIO 1.2, 5.1.4.2: "If the driver negotiates the VIRTIO_NET_F_MAC
+    feature, the driver MUST set the physical address of the NIC to
+    mac."  QEMU offers the feature with the ``mac=`` of the device: the
+    node reports that address for eth0 and answers ARP with it.
+
+    :param node: product index
+    """
+    core = pytest.products[node].core(0)
+    found = re.search(
+        r"virtio-net-\w+,\S*?mac=([0-9a-f:]{17})", str(core.conf.exec_args)
+    )
+    if not found:
+        pytest.skip("no virtio-net device")
+    addr = NODE_IPS[node]
+    ret = core.sendCommandReadUntilPattern(
+        "ifconfig eth0", pattern=r"HWaddr [0-9a-fA-F:]{17}", timeout=10
+    )
+    hwaddr = re.search(r"HWaddr ([0-9a-fA-F:]{17})", str(ret.output))
+    assert hwaddr and hwaddr.group(1).lower() == found.group(1), ret.output
+    _run("ip", "neigh", "flush", "dev", BRIDGE, "to", addr)
+    assert _host_ping(addr)
+    neigh = json.loads(_run("ip", "-j", "neigh", "show", addr, "dev", BRIDGE))
+    assert neigh[0]["lladdr"] == found.group(1), neigh

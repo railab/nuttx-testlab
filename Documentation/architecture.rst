@@ -814,7 +814,10 @@ sessions: ``<target>-smoke`` (``ntfc/tests/smoke``),
 ``rv-virt`` have ``<target>-v9fs-knsh`` (``ntfc/tests/fs``, see `Host
 share (v9fs)`_). ``qemu-armv8a`` and ``qemu-intel64`` also have
 ``<target>-sqlite`` and ``qemu-armv8a`` has ``qemu-armv8a-sqlite-knsh``
-(``ntfc/tests/sqlite``, see `Host share and disks (sqlite)`_). All QEMU
+(``ntfc/tests/sqlite``, see `Host share and disks (sqlite)`_).
+``qemu-armv8a``, ``rv-virt`` and ``qemu-intel64`` also have
+``<target>-virtio-blk-rng`` (``ntfc/tests/virtio``, see `Host disks and
+entropy files (virtio-blk-rng)`_). All QEMU
 targets also have ``<target>-router``
 (``ntfc/tests/router``) and ``<target>-router-hp2`` (its
 ``test_router_duplex``), both ``resources: [tl-rbr0]``, see
@@ -1110,6 +1113,40 @@ registers ``/dev/smart0``. ``boards/sim/sim/sim/configs/hostfs``:
 ``sim-smartfs``, ``qemu-armv8a-littlefs``, ``rv-virt-littlefs`` and
 ``qemu-intel64-littlefs`` run ``ntfc/tests/fs/test_fs_flash.py``; ``sim-hostfs`` runs
 ``ntfc/tests/fs/test_fs_hostfs.py``.
+
+Host disks and entropy files (virtio-blk-rng)
+---------------------------------------------
+
+``testenv/virtio-blk-rng.sh {start|stop|status}`` creates
+``build/virtio-blk-rng/<target>-virtio-blk-rng/`` for each
+``ntfc/configs/<target>/virtio-blk-rng``: four sparse raw images, each
+starting with the label ``TLBLK:<name>``, and two files of random bytes.
+
+.. list-table::
+   :header-rows: 1
+
+   * - File
+     - QEMU device
+   * - ``data.img`` (8 MiB)
+     - virtio-blk
+   * - ``ro.img`` (4 MiB)
+     - virtio-blk, ``readonly=on``
+   * - ``err.img`` (16 MiB)
+     - virtio-blk on ``blkdebug``: ``EIO`` for reads of sector 100,
+       writes of sector 200 and every flush
+   * - ``blk4k.img`` (6 MiB)
+     - virtio-blk, ``logical_block_size=4096``
+   * - ``rng0.bin``
+     - virtio-rng on ``rng-random,filename=``
+   * - ``rng1.bin``
+     - virtio-rng on ``rng-random,filename=``, ``max-bytes=64``,
+       ``period=100``
+
+virtio-mmio devices on ``qemu-armv8a`` and ``rv-virt``, PCI devices on
+``qemu-intel64``. Defconfigs
+``boards/<arch>/<chip>/<board>/configs/virtio-blk-rng``:
+``DRIVERS_VIRTIO_BLK``, ``DRIVERS_VIRTIO_RNG``, ``fstl`` and
+``FS_LARGEFILE``.
 
 Routed networks (router)
 ------------------------

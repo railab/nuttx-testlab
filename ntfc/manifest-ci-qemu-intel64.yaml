@@ -106,6 +106,9 @@ sessions:
   - name: "qemu-intel64-virtio-rpmb"
     confpath: ntfc/configs/qemu-intel64/virtio-rpmb/config.yaml
     testpath: ntfc/tests/rpmb
+  - name: "qemu-intel64-virtio-blk-rng"
+    confpath: ntfc/configs/qemu-intel64/virtio-blk-rng/config.yaml
+    testpath: ntfc/tests/virtio
   - name: "qemu-intel64-usb-xhci"
     confpath: ntfc/configs/qemu-intel64/usb-xhci/config.yaml
     testpath: ntfc/tests/usb

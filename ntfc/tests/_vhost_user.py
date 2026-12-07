@@ -659,7 +659,7 @@ class SpiDevice(Device):
 
 
 class RpmbDevice(Device):
-    """VIRTIO RPMB device with 128 KiB of 256-byte half sectors.
+    """VIRTIO RPMB device with 256 KiB of 256-byte half sectors.
 
     Frames are ``struct virtio_rpmb_frame`` (512 bytes, big-endian
     fields); the MAC is HMAC-SHA256 with the programmed key over bytes
@@ -668,20 +668,22 @@ class RpmbDevice(Device):
 
     FRAME = 512
     BLOCK = 256
+    CAPACITY = 2  # in 128 KiB units
+    MAX_WR_CNT = 1
 
     def __init__(self) -> None:
         """Create the device with no key and write counter 0."""
         super().__init__()
         self.key: Optional[bytes] = None
         self.counter = 0
-        self.data = bytearray(128 * 1024)
+        self.data = bytearray(self.CAPACITY * 128 * 1024)
 
     def config(self) -> bytes:
         """Return ``struct virtio_rpmb_config``.
 
-        :return: capacity 1 (128 KiB), max_wr_cnt 1, max_rd_cnt 1
+        :return: capacity 2 (256 KiB), max_wr_cnt 1, max_rd_cnt 1
         """
-        return bytes([1, 1, 1])
+        return bytes([self.CAPACITY, self.MAX_WR_CNT, 1])
 
     @staticmethod
     def fields(frame: bytes) -> Dict[str, Any]:

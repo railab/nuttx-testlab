@@ -19,7 +19,7 @@
 """virtio RPMB device tests.
 
 QEMU's generic ``vhost-user-device`` (VIRTIO device ID 28) is served by
-``_vhost_user.py``: an RPMB device of 128 KiB in 256-byte half sectors.
+``_vhost_user.py``: an RPMB device of 256 KiB in 256-byte half sectors.
 Each test starts from a factory-new device (no key, write counter 0).
 ``rpmbtl`` on the node sends one request with ``MMC_IOC_MULTI_CMD`` and
 prints the response frame; the test computes and checks the MACs and
@@ -36,7 +36,7 @@ import struct
 from typing import Dict, Iterator, Tuple
 
 import pytest
-from _vhost_user import VhostCtl
+from _vhost_user import RpmbDevice, VhostCtl
 
 TIMEOUT = 10
 VERDICT_RE = r"rpmbtl: (PASS|FAIL)[^\r\n]*"
@@ -241,3 +241,26 @@ def test_virtio_rpmb_authenticated_read(ctl: VhostCtl) -> None:
     assert frame[32:288] == _data(0x33)
     assert frame[288:304] == NONCE
     assert frame[:32] == _mac(frame[32:])
+
+
+def test_virtio_rpmb_ext_csd() -> None:
+    """EXT_CSD read with ``MMC_IOC_CMD`` gives the device configuration.
+
+    VIRTIO 1.3: "capacity is the capacity of the device (expressed in
+    128KB units)." and "max_wr_cnt and max_rd_cnt are the maximum
+    numbers of RPMB block count (256B) that can be performed to device
+    in one request."  NuttX answers SEND_EXT_CSD (CMD8) on ``/dev/rpmb``
+    from these fields: an eMMC reports the RPMB size in 128 KiB units in
+    RPMB_SIZE_MULT (EXT_CSD byte 168) and the reliable write sector
+    count in REL_WR_SEC_C (byte 222).
+    """
+    ret = pytest.product.core(0).sendCommandReadUntilPattern(
+        "rpmbtl -e", pattern=VERDICT_RE, timeout=TIMEOUT
+    )
+    out = str(ret.output)
+    found = re.search(VERDICT_RE, out)
+    assert found and found.group(1) == "PASS", out
+    got = {k: int(v) for k, v in re.findall(r"(\w+)=(\d+)", found.group(0))}
+    assert got["rpmb_size_mult"] == RpmbDevice.CAPACITY, out
+    assert got["rel_wr_sec_c"] == RpmbDevice.MAX_WR_CNT, out
+    assert got["unset"] == 0, out

@@ -74,3 +74,6 @@ sessions:
   - name: "rv-virt-littlefs"
     confpath: ntfc/configs/rv-virt/littlefs/config.yaml
     testpath: ntfc/tests/fs/test_fs_flash.py
+  - name: "rv-virt-virtio-blk-rng"
+    confpath: ntfc/configs/rv-virt/virtio-blk-rng/config.yaml
+    testpath: ntfc/tests/virtio

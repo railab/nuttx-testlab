@@ -561,6 +561,9 @@ each test. Same sessions as the ``ip`` module.
    * - ``test_link_broadcast_address``
      - ``SIOCGIFBRDADDR`` of node1's eth0 is ``10.42.0.255`` and, after
        ``netmask 255.255.0.0``, ``10.42.255.255``.
+   * - ``test_link_virtio_mac``
+     - virtio-net nodes: ``ifconfig eth0`` and the host's ARP entry of
+       each node show the ``mac=`` of its QEMU device.
 
 ``ip`` ARP
 ----------
@@ -2209,7 +2212,7 @@ MISO wired to MOSI; ``spitl`` sends one ``SPIIOC_TRANSFER``.
      - Two transfers kept selected between: the first has ``cs_change``
        0.
 
-RPMB: 128 KiB, 256-byte half sectors; each test starts from a
+RPMB: 256 KiB, 256-byte half sectors; each test starts from a
 factory-new device (no key, write counter 0). The test computes the
 MACs (HMAC-SHA256, key ``00 01 .. 1f``).
 
@@ -2238,6 +2241,74 @@ MACs (HMAC-SHA256, key ``00 01 .. 1f``).
    * - ``test_virtio_rpmb_authenticated_read``
      - A written half sector reads back with its address, the nonce and
        a valid MAC.
+   * - ``test_virtio_rpmb_ext_csd``
+     - ``MMC_IOC_CMD`` SEND_EXT_CSD: RPMB_SIZE_MULT (byte 168) is the
+       device ``capacity``, REL_WR_SEC_C (byte 222) its ``max_wr_cnt``;
+       all 512 bytes are set.
+
+``virtio`` module
+-----------------
+
+Sources: ``ntfc/tests/virtio/test_virtio_blk.py``,
+``ntfc/tests/virtio/test_virtio_rng.py``. One node with four virtio-blk
+disks and two virtio-rng devices whose host files the tests read and
+write (see :doc:`architecture`); ``fstl`` does the I/O on the raw device
+nodes. Sessions: ``qemu-armv8a-virtio-blk-rng``,
+``rv-virt-virtio-blk-rng`` and ``qemu-intel64-virtio-blk-rng`` (PCI
+devices on ``qemu-intel64``).
+
+Block devices: ``data`` (plain), ``ro`` (read-only), ``err`` (QEMU fails
+reads of sector 100, writes of sector 200 and every flush) and ``blk4k``
+(4096-byte logical blocks), told apart by a label in their first bytes.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_virtio_blk_capacity``
+     - ``data``, ``blk4k``: ``BIOC_GEOMETRY`` sectors times sector size
+       is the image size; the last 512 bytes read as written on the
+       host.
+   * - ``test_virtio_blk_read_only_write``
+     - A write to ``ro`` fails, the image is unchanged, the device
+       still reads.
+   * - ``test_virtio_blk_read_only_geometry``
+     - ``ro`` is not write-enabled in ``BIOC_GEOMETRY`` (``data`` is)
+       and ``open()`` for writing fails with ``EACCES``.
+   * - ``test_virtio_blk_read_error``
+     - ``pread()`` of the failing sector gives ``EIO``, of its
+       neighbours the image content; a read across it gives ``EIO`` or
+       only the bytes before it.
+   * - ``test_virtio_blk_write_error``
+     - ``pwrite()`` of the failing sector gives ``EIO`` and leaves the
+       image as it was; the next sector is written.
+   * - ``test_virtio_blk_flush``
+     - Write and ``fsync()``: OK on ``data`` with the bytes in the
+       image; ``EIO`` from ``fsync()`` on ``err``.
+
+Entropy devices: each hands out the bytes of a host file in order; one
+is rate limited to 64 bytes per 100 ms. ``fstl rand`` reports every
+``read()``: length, checksum, first bytes.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_virtio_rng_read_sizes``
+     - ``read()`` of 1, 7, 16, 512, 4096 and 65536 bytes returns 1 to
+       that many bytes, a run of the host file; the buffer behind them
+       is unchanged.
+   * - ``test_virtio_rng_partial_buffer``
+     - Rate limited device, 1024-byte buffers: every ``read()`` returns
+       at most 64 bytes, a later run of the host file each time.
+   * - ``test_virtio_rng_two_readers``
+     - Two threads, six ``read()`` calls each on the rate limited
+       device: every call returns its own run of the host file, later
+       runs with later calls of a thread.
 
 ``fs`` module
 -------------
