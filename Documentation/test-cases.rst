@@ -2824,10 +2824,6 @@ high-priority work queue threads).
        ``iptables -A INPUT -p tcp --syn --dport <port> -j DROP``: a new
        connect() times out, the open connection still echoes; after
        ``-D`` a new connection echoes.
-   * - ``test_filter_icmp_limit``
-     - INPUT ``-p icmp -m limit --limit 5/s --limit-burst 5 -j ACCEPT``
-       then ``-p icmp -j DROP``: a 4 s ping flood from A (``-i 0.005``,
-       300 or more requests) gets 25 replies, +-3.
    * - ``test_router_duplex``
      - With MASQUERADE, three rounds: A runs an iperf2 client sending
        to B and one receiving from B (``-R``), 4 streams each, at the
