@@ -115,3 +115,6 @@ sessions:
   - name: "qemu-intel64-littlefs"
     confpath: ntfc/configs/qemu-intel64/littlefs/config.yaml
     testpath: ntfc/tests/fs/test_fs_flash.py
+  - name: "qemu-intel64-virtio-status"
+    confpath: ntfc/configs/qemu-intel64/virtio-status/config.yaml
+    testpath: ntfc/tests/virtio

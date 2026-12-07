@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config:
+  cwd: './external'
+  build_dir: './build/rv-virt64/virtio-status'
+
+product:
+  name: "rv-virt64-virtio-status"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      boot_timeout: 30
+      line_buffered: true
+      exec_path: 'qemu-system-riscv64'
+      exec_args: '-semihosting -M virt,aclint=on -cpu rv64 -smp 1
+                 -bios none -nographic
+                 -global virtio-mmio.force-legacy=false
+                 -netdev user,id=n0
+                 -device virtio-net-device,netdev=n0
+                 -drive if=none,id=d0,file=null-co://,format=raw
+                 -device virtio-blk-device,drive=d0
+                 -device virtio-rng-device
+                 -qmp unix:/tmp/tl-qmp-rv-virt64.sock,server=on,wait=off'
+      defconfig: '../../boards/risc-v/qemu-rv/rv-virt/configs/ip-pair64-node0'

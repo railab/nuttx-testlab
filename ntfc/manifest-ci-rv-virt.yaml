@@ -77,3 +77,6 @@ sessions:
   - name: "rv-virt-virtio-blk-rng"
     confpath: ntfc/configs/rv-virt/virtio-blk-rng/config.yaml
     testpath: ntfc/tests/virtio
+  - name: "rv-virt-virtio-status"
+    confpath: ntfc/configs/rv-virt/virtio-status/config.yaml
+    testpath: ntfc/tests/virtio

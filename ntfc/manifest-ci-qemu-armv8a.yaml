@@ -93,3 +93,6 @@ sessions:
   - name: "qemu-armv8a-littlefs"
     confpath: ntfc/configs/qemu-armv8a/littlefs/config.yaml
     testpath: ntfc/tests/fs/test_fs_flash.py
+  - name: "qemu-armv8a-virtio-status"
+    confpath: ntfc/configs/qemu-armv8a/virtio-status/config.yaml
+    testpath: ntfc/tests/virtio

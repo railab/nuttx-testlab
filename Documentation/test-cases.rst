@@ -1251,6 +1251,7 @@ Source: ``ntfc/tests/can/test_can_char.py``. ``canopt`` on
      - ``CANIOC_RTR`` returns the 8-byte reply a host responder sends to
        the remote request.
 
+
 ``can`` ISO-TP
 --------------
 
@@ -2076,6 +2077,48 @@ tests that need the other audiodev are skipped.
        silence (every byte 0).
    * - ``test_virtio_snd_capture_rate``
      - 16000 bytes at 8 kHz mono 16 bit take 0.75 to 1.6 s.
+
+``virtio`` module
+-----------------
+
+Source: ``ntfc/tests/virtio/test_virtio_status.py``. After boot the
+test lists the node's virtio devices with QMP ``x-query-virtio`` and
+reads each one's device status and guest features with
+``x-query-virtio-status``; the transport and interface come from the
+device's ``parent_bus`` owner (``virtio-mmio`` ``force-legacy``, virtio
+PCI ``disable-modern``). Per VIRTIO 1.2 (2.1.1, 3.1, 6.1). A test
+without a device of its kind is skipped. Sessions:
+
+- ``qemu-intel64-virtio-status``: three net devices on PCI
+  (transitional, legacy, modern), defconfig ``router``.
+- ``rv-virt-virtio-status``, ``rv-virt64-virtio-status``: net, blk and
+  rng on modern virtio-mmio, defconfigs ``ip-pair-node0`` and
+  ``ip-pair64-node0``.
+- ``qemu-armv8a-virtio-status``: net, blk, rng on modern virtio-mmio,
+  rng on PCI (transitional and legacy), defconfig ``ip-pair-node0``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_virtio_mmio_status``
+     - Every modern virtio-mmio device has exactly ACKNOWLEDGE, DRIVER,
+       FEATURES_OK and DRIVER_OK set.
+   * - ``test_virtio_mmio_version_1``
+     - Every modern virtio-mmio device has ``VIRTIO_F_VERSION_1`` in
+       its guest features.
+   * - ``test_virtio_pci_modern_status``
+     - As ``test_virtio_mmio_status`` for virtio PCI devices with the
+       modern interface.
+   * - ``test_virtio_pci_modern_version_1``
+     - As ``test_virtio_mmio_version_1`` for virtio PCI devices with the
+       modern interface.
+   * - ``test_virtio_pci_legacy_status``
+     - Every legacy-only virtio PCI device has exactly ACKNOWLEDGE,
+       DRIVER and DRIVER_OK set (no FEATURES_OK on the legacy
+       interface).
 
 ``gpu`` module
 --------------

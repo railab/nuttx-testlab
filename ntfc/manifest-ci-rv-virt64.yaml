@@ -38,3 +38,6 @@ sessions:
     confpath: ntfc/configs/rv-virt64/tls/config.yaml
     testpath: ntfc/tests/tls
     resources: [tl-br0]
+  - name: "rv-virt64-virtio-status"
+    confpath: ntfc/configs/rv-virt64/virtio-status/config.yaml
+    testpath: ntfc/tests/virtio
