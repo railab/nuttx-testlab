@@ -24,8 +24,12 @@ multiple of 4) holds ``w ^ key(seed)``, little-endian, with
 ``key(seed) = seed * 0x9e3779b9`` (32 bits).
 """
 
+import os
 import re
+import signal
 import struct
+import time
+from pathlib import Path
 from typing import Any, Dict
 
 import pytest
@@ -124,3 +128,55 @@ def pattern(offset: int, length: int, seed: int = 0) -> bytes:
     data = struct.pack(f"<{nwords}I", *words)
     start = offset - first
     return data[start : start + length]
+
+
+def qemu_arg(name: str) -> Path:
+    """Return a host path given to QEMU, resolved like QEMU does.
+
+    :param name: regex of the option prefix, e.g. ``logfile=``
+    :return: path relative to the QEMU working directory, resolved
+    """
+    args = str(core().conf.exec_args)
+    found = re.search(name + r"([^,\s]+)", args)
+    assert found, f"no {name} in {args!r}"
+    cwd = Path(str(core().conf.exec_cwd or "."))
+    return (cwd / found.group(1)).resolve()
+
+
+def console_log_size() -> int:
+    """Return the current size of the QEMU console log (``logfile=``).
+
+    :return: bytes
+    """
+    return qemu_arg("logfile=").stat().st_size
+
+
+def power_off(start: int) -> str:
+    """Kill QEMU (SIGKILL) and return what the node printed before it.
+
+    :param start: console log offset to return the output from
+    :return: console log text after the offset
+    """
+    device = core().device
+    os.kill(device.pid, signal.SIGKILL)
+    deadline = time.time() + 10
+    while not device.notalive and time.time() < deadline:
+        time.sleep(0.05)
+    assert device.notalive, "QEMU still running after SIGKILL"
+    with open(qemu_arg("logfile="), "rb") as log:
+        log.seek(start)
+        return log.read().decode(errors="replace")
+
+
+def start_fstl(args: str, until: str, timeout: int = 120) -> None:
+    """Start an endless ``fstl`` run and wait until it prints a line.
+
+    :param args: check name and arguments
+    :param until: regex of the line to wait for
+    :param timeout: seconds to wait
+    """
+    ret = core().sendCommandReadUntilPattern(
+        f"fstl {args}", pattern=f"{until}|{VERDICT_RE}", timeout=timeout
+    )
+    output = str(ret.output)
+    assert re.search(until, output), f"fstl {args}: {verdict_of(output)!r}"

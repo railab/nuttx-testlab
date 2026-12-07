@@ -2333,6 +2333,212 @@ Same sessions as the ``fs`` module.
      - An invalid ``l_type`` (``F_SETLK``, ``F_GETLK``) and ranges
        before the file start fail with ``EINVAL``.
 
+``fs`` flash file systems
+-------------------------
+
+Source: ``ntfc/tests/fs/test_fs_flash.py``. POSIX file operations on
+littlefs and SmartFS, checked by ``fstl``; every test runs once per file
+system of the build, in its own directory. littlefs is mounted at
+``/mnt/lfs`` on the RAM MTD of the simulator (``/dev/rammtd``, 128 KiB)
+or on a virtio-blk disk of QEMU (``/dev/virtblk0``, 4 MiB,
+``testenv/littlefs.sh``); SmartFS is made with ``mksmartfs`` on
+``/dev/smart0`` (RAM MTD) and mounted at ``/mnt/smart``. A power loss is
+``SIGKILL`` to QEMU; what the node reported before it is read from the
+QEMU console log. Sessions: ``sim-littlefs``, ``sim-smartfs``,
+``qemu-armv8a-littlefs``, ``rv-virt-littlefs`` and
+``qemu-intel64-littlefs``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_flash_write_verify``
+     - 30000 pattern bytes (70000 on a volume of 1 MiB or more) read
+       back, also with 777-byte reads; ``st_size`` matches.
+   * - ``test_flash_append_reopen``
+     - 5000 bytes appended after a reopen continue the 3000 before.
+   * - ``test_flash_pread_pwrite``
+     - ``pread``/``pwrite`` keep the offset; ``lseek`` past the end
+       leaves a gap of zeros; the file holds 10004 bytes.
+   * - ``test_flash_two_descriptors``
+     - A second descriptor reads what the first one wrote: a part of a
+       block and whole blocks.
+   * - ``test_flash_truncate``
+     - ``ftruncate`` shrinks and extends with zeros; ``truncate`` and
+       ``O_TRUNC`` leave an empty file.
+   * - ``test_flash_extend_after_seek``
+     - ``ftruncate`` extension after a seek to the start keeps the data
+       and the offset.
+   * - ``test_flash_readv_writev``
+     - ``readv``/``writev`` fill and write the areas in order; a failed
+       ``writev`` leaves the offset.
+   * - ``test_flash_append``
+     - ``O_APPEND`` writes land at the end after a seek to the start.
+   * - ``test_flash_lseek_negative``
+     - ``lseek`` to offset -1 fails with ``EINVAL``.
+   * - ``test_flash_fsync``
+     - ``fsync`` and ``fdatasync`` succeed; 65536 bytes read back after
+       ``umount`` and ``mount``.
+   * - ``test_flash_wrong_access_mode``
+     - ``write``/``pwrite`` on a read-only and ``read``/``pread`` on a
+       write-only descriptor fail with ``EBADF``.
+   * - ``test_flash_rename_file``
+     - ``rename`` to a new name: the old name gives ``ENOENT``, the new
+       one the data, the directory one entry.
+   * - ``test_flash_rename_replace``
+     - ``rename`` onto an existing file replaces it.
+   * - ``test_flash_rename_same``
+     - ``rename`` of a file to its own name succeeds and changes
+       nothing.
+   * - ``test_flash_rename_dir``
+     - ``rename`` moves a directory with a subdirectory and a file into
+       another directory.
+   * - ``test_flash_nested_dirs``
+     - A file below 12 nested directories reads back.
+   * - ``test_flash_readdir``
+     - 20 files and 2 directories are listed once each with their type
+       and size, again after ``rewinddir``; an unlinked file is gone.
+   * - ``test_flash_inode_numbers``
+     - Three files and a directory have distinct nonzero ``st_ino``,
+       equal to ``d_ino``.
+   * - ``test_flash_rmdir_deleted_full``
+     - ``rmdir`` of a directory whose 40 files were unlinked succeeds.
+   * - ``test_flash_errno``
+     - 21 failing calls (``open``, ``stat``, ``unlink``, ``mkdir``,
+       ``rmdir``, ``rename``, ``opendir``) return the POSIX errno; the
+       directory tree and the file are unchanged.
+   * - ``test_flash_statfs``
+     - ``statfs``: block size and blocks above 0, ``bfree`` not above
+       ``blocks``; a file of 20 blocks takes at least 20 free blocks.
+   * - ``test_flash_umount_inside``
+     - ``umount`` of a directory inside the volume fails with
+       ``EINVAL``; the volume stays mounted.
+   * - ``test_flash_remount``
+     - A directory and a 20000-byte file are there after ``umount`` and
+       ``mount`` without formatting.
+   * - ``test_flash_power_loss_rename``
+     - QEMU targets. The node replaces ``cur`` by ``rename`` of a
+       synced file for ever, each version different in size and data;
+       QEMU is killed at a random time, 8 times. After each boot the
+       volume mounts without formatting, a file written before is
+       intact and ``cur`` is one whole version: the last one whose
+       ``rename`` had started or the one before it.
+   * - ``test_flash_power_loss_append``
+     - QEMU targets. The node appends 300 bytes and calls ``fsync`` for
+       ever and reports the size after each ``fsync``; QEMU is killed
+       at a random time, 8 times, a new file each time. After each boot
+       the volume mounts without formatting and every file holds at
+       least the bytes reported synced.
+
+``fs`` host-made images
+-----------------------
+
+Source: ``ntfc/tests/fs/test_fs_vol_image.py``. The host makes a ROMFS
+image (``genromfs``) or a FAT12/16/32 image (``mkfs.vfat``, ``mtools``)
+in ``img/`` of the virtio 9P share; the node binds it to ``/dev/loop0``
+(``losetup``) and mounts it at ``/mnt/img``. All file data is the
+``fstl`` pattern. Sessions: ``qemu-armv8a-v9fs`` and ``rv-virt-v9fs``
+(``DEV_LOOP``, ``FAT_LFN``, ``FAT_LCNAMES``).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_romfs_image_tree``
+     - Every directory of the image lists the host entries with their
+       types and sizes; 14 files of 0 to 70001 bytes, up to three
+       directories deep, read back; ``umount`` and ``losetup -d``
+       succeed.
+   * - ``test_romfs_image_symlink``
+     - ``lstat`` of a symbolic link: link type, target length as size.
+   * - ``test_romfs_image_readlink``
+     - ``readlink`` returns the target of two symbolic links.
+   * - ``test_romfs_image_symlink_open``
+     - ``stat`` and ``open`` of a symbolic link reach the target file,
+       beside the link and in the parent directory.
+   * - ``test_romfs_image_read_only``
+     - ``open`` for writing, with ``O_TRUNC``, ``O_APPEND`` or
+       ``O_CREAT`` of a missing file, ``truncate``, ``unlink``,
+       ``mkdir``, ``rmdir`` and ``rename`` fail with ``EROFS``; the
+       tree is unchanged.
+   * - ``test_romfs_image_open_existing``
+     - ``O_RDONLY``, also with ``O_CREAT``, opens an existing file.
+   * - ``test_fat_image_read``
+     - FAT12, FAT16, FAT32: the node lists and reads the files the host
+       copied in: 8.3, long and mixed-case names, two directory levels;
+       ``fsck.vfat -n`` finds no fault afterwards.
+   * - ``test_fat_image_write``
+     - FAT12, FAT16, FAT32: after ``umount`` the host finds the volume
+       consistent (``fsck.vfat -n``) and reads the names and bytes the
+       node wrote: 70000 bytes, long names, an appended, a renamed and
+       an empty file; an unlinked file is gone.
+   * - ``test_fat_image_create_umount``
+     - FAT12, FAT16, FAT32: an empty file created just before
+       ``umount`` is on the volume the host reads.
+
+``fs`` hostfs
+-------------
+
+Source: ``ntfc/tests/fs/test_fs_hostfs.py``. A new host directory is
+mounted at ``/mnt/host`` (``mount -t hostfs -o fs=<dir>``): with host
+calls on the simulator, through semihosting on QEMU (``-semihosting``).
+Each test gets an empty directory made on the host and checks the host
+side directly. Semihosting has no directory, truncate or attribute
+calls: those tests run on the simulator only. Sessions: ``sim-hostfs``,
+``qemu-armv8a-v9fs``, ``rv-virt-v9fs``, ``rv-virt64-v9fs`` and
+``rv-virt64-v9fs-knsh``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_hostfs_host_to_node``
+     - The node reads 300 KiB plus 4099 bytes the host wrote.
+   * - ``test_hostfs_node_to_host``
+     - The host reads the 300 KiB the node wrote; the node reads them
+       back; ``st_size`` matches.
+   * - ``test_hostfs_append_reopen``
+     - 5000 bytes appended after a reopen continue the 3000 before.
+   * - ``test_hostfs_pread_pwrite``
+     - ``pread``/``pwrite`` keep the offset; the host file holds 10004
+       bytes with a gap of zeros.
+   * - ``test_hostfs_two_descriptors``
+     - A second descriptor reads what the first one wrote.
+   * - ``test_hostfs_rename_file``
+     - ``rename`` renames the host file; the data reads back.
+   * - ``test_hostfs_unlink``
+     - ``unlink`` removes the host file; ``open`` then gives ``ENOENT``.
+   * - ``test_hostfs_open_missing``
+     - ``open`` of a missing file and, on the simulator, ``O_CREAT``
+       below a missing directory fail with ``ENOENT``; the host
+       directory stays empty.
+   * - ``test_hostfs_truncate``
+     - Simulator. ``ftruncate``, ``truncate`` and ``O_TRUNC``; the host
+       file ends empty.
+   * - ``test_hostfs_append``
+     - Simulator. ``O_APPEND`` writes land at the end after a seek.
+   * - ``test_hostfs_fsync``
+     - Simulator. ``fsync`` and ``fdatasync`` succeed; the host reads
+       65536 bytes.
+   * - ``test_hostfs_mkdir_rmdir``
+     - Simulator. ``mkdir`` and ``rmdir`` make and remove a host
+       directory.
+   * - ``test_hostfs_readdir``
+     - Simulator. 30 host files and a directory are listed once each
+       with their type and size.
+   * - ``test_hostfs_stat_fields``
+     - Simulator. ``stat`` size, mode, ``mtime`` and ``atime`` match
+       the host.
+   * - ``test_hostfs_errno``
+     - Simulator. 16 failing calls return the POSIX errno and leave
+       the host directory unchanged.
+
 ``sixlowpan`` module
 --------------------
 

@@ -94,4 +94,16 @@ int fstl_exec(int argc, FAR char *argv[]);
 
 int fstl_lock(FAR const char *check, FAR const char *path);
 
+/* Storage media checks (fstl_media.c) */
+
+int fstl_dirents(FAR const char *dir, FAR const struct fstl_opts_s *opts);
+int fstl_oflag(FAR const char *how, FAR const char *path,
+               FAR const char *expect);
+int fstl_plrename(FAR const char *dir, off_t base);
+int fstl_plwhole(FAR const char *path, off_t base);
+int fstl_plappend(FAR const char *path, off_t chunk,
+                  FAR const struct fstl_opts_s *opts);
+int fstl_plprefix(FAR const char *path, off_t min,
+                  FAR const struct fstl_opts_s *opts);
+
 #endif /* __APPS_FSTL_FSTL_H */

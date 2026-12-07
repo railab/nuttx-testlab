@@ -120,6 +120,14 @@ static void fstl_usage(FAR const char *progname)
           "  exec   <path|name> <status|ERRNO> [args...]\n"
           "  lock   <case> <path>       fcntl() record locks, case:\n"
           "         getlkown badf inval\n"
+          "  dirents <dir>              readdir and lstat types (-n)\n"
+          "  oflag  <how> <path> <ERRNO|OK>  open flags, how:\n"
+          "         rdonly wronly rdwr wrtrunc wrappend rdcreat\n"
+          "         wrcreat truncate\n"
+          "  plrename <dir> <base>      rename over a file for ever\n"
+          "  plwhole <path> <base>      one whole plrename version\n"
+          "  plappend <path> <chunk>    append and fsync for ever (-s)\n"
+          "  plprefix <path> <min>      first min bytes (-s)\n"
           "  -s seed  pattern seed (default 0)\n"
           "  -b size  I/O buffer size (default %d)\n"
           "  -a       open with O_APPEND\n"
@@ -393,6 +401,32 @@ int main(int argc, FAR char *argv[])
   else if (strcmp(check, "umount") == 0 && nargs == 2)
     {
       ret = fstl_umount(args[0], args[1]);
+    }
+  else if (strcmp(check, "dirents") == 0 && nargs == 1)
+    {
+      ret = fstl_dirents(args[0], &opts);
+    }
+  else if (strcmp(check, "oflag") == 0 && nargs == 3)
+    {
+      ret = fstl_oflag(args[0], args[1], args[2]);
+    }
+  else if (strcmp(check, "plrename") == 0 && nargs == 2)
+    {
+      ret = fstl_plrename(args[0], (off_t)strtoll(args[1], NULL, 0));
+    }
+  else if (strcmp(check, "plwhole") == 0 && nargs == 2)
+    {
+      ret = fstl_plwhole(args[0], (off_t)strtoll(args[1], NULL, 0));
+    }
+  else if (strcmp(check, "plappend") == 0 && nargs == 2)
+    {
+      ret = fstl_plappend(args[0], (off_t)strtoll(args[1], NULL, 0),
+                          &opts);
+    }
+  else if (strcmp(check, "plprefix") == 0 && nargs == 2)
+    {
+      ret = fstl_plprefix(args[0], (off_t)strtoll(args[1], NULL, 0),
+                          &opts);
     }
   else
     {

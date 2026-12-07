@@ -58,3 +58,12 @@ sessions:
     confpath: ntfc/configs/sim/isotp/config.yaml
     testpath: ntfc/tests/can/test_isotp_sockets.py
     resources: [can0]
+  - name: "sim-littlefs"
+    confpath: ntfc/configs/sim/littlefs/config.yaml
+    testpath: ntfc/tests/fs/test_fs_flash.py
+  - name: "sim-smartfs"
+    confpath: ntfc/configs/sim/smartfs/config.yaml
+    testpath: ntfc/tests/fs/test_fs_flash.py
+  - name: "sim-hostfs"
+    confpath: ntfc/configs/sim/hostfs/config.yaml
+    testpath: ntfc/tests/fs/test_fs_hostfs.py

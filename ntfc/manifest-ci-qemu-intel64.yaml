@@ -109,3 +109,6 @@ sessions:
   - name: "qemu-intel64-usb-xhci"
     confpath: ntfc/configs/qemu-intel64/usb-xhci/config.yaml
     testpath: ntfc/tests/usb
+  - name: "qemu-intel64-littlefs"
+    confpath: ntfc/configs/qemu-intel64/littlefs/config.yaml
+    testpath: ntfc/tests/fs/test_fs_flash.py

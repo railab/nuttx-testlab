@@ -71,3 +71,6 @@ sessions:
   - name: "rv-virt-virtio-rpmb"
     confpath: ntfc/configs/rv-virt/virtio-rpmb/config.yaml
     testpath: ntfc/tests/rpmb
+  - name: "rv-virt-littlefs"
+    confpath: ntfc/configs/rv-virt/littlefs/config.yaml
+    testpath: ntfc/tests/fs/test_fs_flash.py

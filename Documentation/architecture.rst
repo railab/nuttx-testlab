@@ -1075,6 +1075,27 @@ without the disks and FAT:
 ``ARCH_PGPOOL_SIZE`` 128 MiB (QEMU ``-m 256M``) and
 ``TLS_LOG2_MAXSTACK=16`` for the 32 KiB ``sqltl`` stack.
 
+Flash file systems (littlefs, smartfs, hostfs)
+----------------------------------------------
+
+``testenv/littlefs.sh {start|stop|status}`` creates
+``build/littlefs/<target>-<scenario>/disk0.img`` (4 MiB, sparse) for each
+``ntfc/configs/<target>/littlefs*`` that gives QEMU a virtio-blk disk;
+QEMU writes the console to ``console.log`` there. A power-off is
+``SIGKILL`` to QEMU.
+
+Defconfigs ``boards/<arch>/<chip>/<board>/configs/littlefs``: ``fstl``,
+``FS_LITTLEFS`` and, on QEMU, ``DRIVERS_VIRTIO_BLK`` with
+``FS_LITTLEFS_BLOCK_SIZE_FACTOR=8`` (4 KiB blocks on 512-byte sectors);
+on the simulator ``RAMMTD``: the board mounts littlefs on ``/dev/rammtd``
+at ``/mnt/lfs``. ``boards/sim/sim/sim/configs/smartfs``: ``RAMMTD``,
+``MTD_SMART``, ``FS_SMARTFS`` and ``FSUTILS_MKSMARTFS``: the board
+registers ``/dev/smart0``. ``boards/sim/sim/sim/configs/hostfs``:
+``FS_HOSTFS`` with ``SIM_HOSTFS``. Sessions ``sim-littlefs``,
+``sim-smartfs``, ``qemu-armv8a-littlefs``, ``rv-virt-littlefs`` and
+``qemu-intel64-littlefs`` run ``ntfc/tests/fs/test_fs_flash.py``; ``sim-hostfs`` runs
+``ntfc/tests/fs/test_fs_hostfs.py``.
+
 Routed networks (router)
 ------------------------
 

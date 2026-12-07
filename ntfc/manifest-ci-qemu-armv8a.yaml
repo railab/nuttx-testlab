@@ -87,3 +87,6 @@ sessions:
   - name: "qemu-armv8a-usb-xhci"
     confpath: ntfc/configs/qemu-armv8a/usb-xhci/config.yaml
     testpath: ntfc/tests/usb
+  - name: "qemu-armv8a-littlefs"
+    confpath: ntfc/configs/qemu-armv8a/littlefs/config.yaml
+    testpath: ntfc/tests/fs/test_fs_flash.py
