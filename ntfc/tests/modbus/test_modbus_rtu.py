@@ -18,81 +18,39 @@
 
 """Modbus RTU over a serial line: NuttX against pymodbus on the host.
 
-The node's serial device (:data:`NODE_DEV`) and the host's
-``/dev/ttyTL1`` are the two ends of one serial line
-(``testenv/modbus-rtu.sh``). nxmodbus runs as ``nxmbserver`` slave
-(unit 1) and ``nxmbclient`` master at 19200 baud; register maps: see
+nxmodbus runs as ``nxmbserver`` slave (unit 1) and ``nxmbclient``
+master at 19200 baud; serial line and register maps: see
 ``_modbus_common``.
 """
 
-import re
 import struct
-from typing import Any, Iterator, List
+from typing import Iterator, List
 
 import pytest
 import serial
 from _modbus_common import (
+    BAUD,
+    HOST_DEV,
     ILLEGAL_DATA_ADDRESS,
     ILLEGAL_DATA_VALUE,
     REGS,
+    UNIT,
     HostSlave,
-    client_lines,
+    NodeSlave,
+    check_node_dev,
+    flush_host,
     items,
+    serial_client,
+    serial_core,
 )
 from pymodbus.client import ModbusSerialClient
 from pymodbus.server import ModbusSerialServer
-
-HOST_DEV = "/dev/ttyTL1"
-
-BAUD = 19200
-UNIT = 1
-
-
-def _core() -> Any:
-    """Return the NTFC core handler of the node.
-
-    :return: ``ProductCore`` for product 0, core 0
-    """
-    return pytest.products[0].core(0)
-
-
-# The node's end of the serial line, by CONFIG_ARCH: the sim UART, the
-# 16550 COM2 (qemu-intel64) or the virtio-serial console (rv-virt, and
-# ttyS2 on qemu-armv8a, where the PL011 console is ttyS1).
-
-NODE_DEV = {
-    "sim": "/dev/ttyTL0",
-    "x86_64": "/dev/ttyS1",
-    "risc-v": "/dev/ttyS1",
-    "arm64": "/dev/ttyS2",
-}
-
-
-def _node_dev() -> str:
-    """Return the node's end of the serial line.
-
-    :return: device path on the node
-    """
-    return NODE_DEV[str(_core().conf.kv_check("CONFIG_ARCH"))]
-
-
-def _flush_host() -> None:
-    """Drop the bytes the line stored while the host end was closed.
-
-    The line is a pseudoterminal pair: unlike a wire, it keeps what the
-    node sent while nothing on the host had it open (the request of a
-    NuttX master to a silent line).
-    """
-    with serial.Serial(HOST_DEV) as port:
-        port.reset_input_buffer()
 
 
 @pytest.fixture(scope="module", autouse=True)
 def node_dev() -> None:
     """Check that the node end of the line exists."""
-    dev = _node_dev()
-    ret = _core().sendCommand(f"ls {dev}", dev.split("/")[-1])
-    assert ret == 0, f"no {dev} on the node"
+    check_node_dev()
 
 
 def _crc16(data: bytes) -> int:
@@ -172,16 +130,7 @@ def _client(cmd: str, timeout: int = 15) -> List[str]:
     :param timeout: command timeout in seconds
     :return: output lines after the command line
     """
-    out = (
-        _core()
-        .sendCommandReadUntilPattern(
-            f"nxmbclient -t rtu -d {_node_dev()} -b {BAUD} {cmd}",
-            pattern=r"nsh> ",
-            timeout=timeout,
-        )
-        .output
-    )
-    return client_lines(out)
+    return serial_client("rtu", cmd, timeout)
 
 
 def _host_slave() -> HostSlave:
@@ -189,7 +138,7 @@ def _host_slave() -> HostSlave:
 
     :return: slave, not yet started
     """
-    _flush_host()
+    flush_host()
     return HostSlave(
         lambda dev: ModbusSerialServer(dev, port=HOST_DEV, baudrate=BAUD)
     )
@@ -252,38 +201,6 @@ def test_modbus_rtu_master_exception() -> None:
     assert f"{failed} -110" in out, out
 
 
-class NodeSlave:
-    """``nxmbserver`` running in the background on the node."""
-
-    def __init__(self) -> None:
-        """Prepare, not started."""
-        self.pid = 0
-
-    def start(self) -> None:
-        """Start ``nxmbserver`` in the background."""
-        out = (
-            _core()
-            .sendCommandReadUntilPattern(
-                f"nxmbserver -t rtu -d {_node_dev()} -b {BAUD} -p none &",
-                pattern=r"Server running",
-                timeout=10,
-            )
-            .output
-        )
-        found = re.search(r"nxmbserver \[(\d+):", out)
-        assert found and "Server running" in out, out
-        self.pid = int(found.group(1))
-
-    def stop(self) -> None:
-        """Stop ``nxmbserver`` with SIGINT, if started."""
-        if self.pid:
-            pid, self.pid = self.pid, 0
-            ret = _core().sendCommand(
-                f"kill -2 {pid}", "Shutting down", timeout=10
-            )
-            assert ret == 0, "nxmbserver did not stop"
-
-
 @pytest.fixture(scope="module")
 def node_slave() -> Iterator[NodeSlave]:
     """Run ``nxmbserver`` on the node for the slave tests.
@@ -291,8 +208,8 @@ def node_slave() -> Iterator[NodeSlave]:
     The slave tests come last in this module: the server holds the
     node's serial line until the end of the module.
     """
-    slave = NodeSlave()
-    _flush_host()
+    slave = NodeSlave("rtu")
+    flush_host()
     slave.start()
     yield slave
     slave.stop()
@@ -414,6 +331,161 @@ def test_modbus_rtu_slave_exception(
     assert _raw_pdu(UNIT, pdu) == bytes([pdu[0] | 0x80, code])
 
 
+FILE_REF = 6
+
+
+def _file_group(ref: int, file: int, record: int, length: int) -> bytes:
+    """Build the 7 byte sub-request header of FC20/FC21.
+
+    :param ref: reference type
+    :param file: file number
+    :param record: starting record number
+    :param length: record length in registers
+    :return: sub-request without data
+    """
+    return struct.pack(">BHHH", ref, file, record, length)
+
+
+def _file_read(*groups: bytes) -> bytes:
+    """Build a Read File Record (FC20) request PDU.
+
+    :param groups: sub-requests
+    :return: request PDU
+    """
+    body = b"".join(groups)
+    return bytes([0x14, len(body)]) + body
+
+
+def _file_write(*groups: bytes) -> bytes:
+    """Build a Write File Record (FC21) request PDU.
+
+    :param groups: sub-requests, each followed by its record data
+    :return: request PDU
+    """
+    body = b"".join(groups)
+    return bytes([0x15, len(body)]) + body
+
+
+@pytest.mark.cmd_check("nxmbserver_main")
+def test_modbus_rtu_slave_file_records(node_slave: NodeSlave) -> None:
+    """Records written with FC21 read back with FC20.
+
+    MODBUS Application Protocol V1.1b3, 6.15 (Write File Record): "The
+    function can write multiple groups of references." and "The normal
+    response is an echo of the request."
+
+    6.14 (Read File Record): "The function can read multiple groups of
+    references." and "The normal response is a series of 'sub-responses',
+    one for each 'sub-request'. The byte count field is the total
+    combined count of bytes in all 'sub-responses'. In addition, each
+    'sub-response' contains a field that shows its own byte count."
+    Response fields: "Sub-Req. x, File Resp. length 1 Byte",
+    "Sub-Req. x, Reference Type 1 Byte 6", "Sub-Req. x, Record Data
+    N x 2 Bytes".
+
+    :param node_slave: node slave fixture
+    """
+    first = struct.pack(">HHH", 0x06AF, 0x04BE, 0x100D)
+    second = struct.pack(">HH", 0xFFFF, 0x0001)
+    write = _file_write(
+        _file_group(FILE_REF, 1, 7, 3) + first,
+        _file_group(FILE_REF, 2, 90, 2) + second,
+    )
+    assert _raw_pdu(UNIT, write) == write, "FC21 response is not an echo"
+
+    read = _file_read(
+        _file_group(FILE_REF, 2, 90, 2),
+        _file_group(FILE_REF, 1, 7, 3),
+        _file_group(FILE_REF, 1, 8, 1),
+    )
+    sub = [
+        bytes([1 + len(second), FILE_REF]) + second,
+        bytes([1 + len(first), FILE_REF]) + first,
+        bytes([3, FILE_REF]) + first[2:4],
+    ]
+    body = b"".join(sub)
+    assert _raw_pdu(UNIT, read) == bytes([0x14, len(body)]) + body
+
+
+@pytest.mark.cmd_check("nxmbserver_main")
+@pytest.mark.parametrize(
+    "pdu, code",
+    [
+        pytest.param(
+            _file_read(_file_group(FILE_REF, 0, 0, 1)),
+            ILLEGAL_DATA_ADDRESS,
+            id="read-file-0",
+        ),
+        pytest.param(
+            _file_read(_file_group(FILE_REF, 1, 0x2710, 1)),
+            ILLEGAL_DATA_ADDRESS,
+            id="read-record-10000",
+        ),
+        pytest.param(
+            _file_read(_file_group(FILE_REF, 1, 0x270F, 2)),
+            ILLEGAL_DATA_ADDRESS,
+            id="read-across-last-record",
+        ),
+        pytest.param(
+            _file_read(_file_group(FILE_REF + 1, 1, 0, 1)),
+            ILLEGAL_DATA_ADDRESS,
+            id="read-reference-type-7",
+        ),
+        pytest.param(
+            _file_read(
+                _file_group(FILE_REF, 1, 0, 1),
+                _file_group(FILE_REF, 0, 0, 1),
+            ),
+            ILLEGAL_DATA_ADDRESS,
+            id="read-second-group-file-0",
+        ),
+        pytest.param(
+            _file_read(_file_group(FILE_REF, 1, 0, 1)[:6]),
+            ILLEGAL_DATA_VALUE,
+            id="read-byte-count-6",
+        ),
+        pytest.param(
+            _file_write(_file_group(FILE_REF, 0, 0, 1) + b"\x12\x34"),
+            ILLEGAL_DATA_ADDRESS,
+            id="write-file-0",
+        ),
+        pytest.param(
+            _file_write(_file_group(FILE_REF, 1, 0x2710, 1) + b"\x12\x34"),
+            ILLEGAL_DATA_ADDRESS,
+            id="write-record-10000",
+        ),
+        pytest.param(
+            _file_write(_file_group(FILE_REF + 1, 1, 0, 1) + b"\x12\x34"),
+            ILLEGAL_DATA_ADDRESS,
+            id="write-reference-type-7",
+        ),
+    ],
+)
+def test_modbus_rtu_slave_file_exception(
+    node_slave: NodeSlave, pdu: bytes, code: int
+) -> None:
+    """Invalid file record requests get the exception of the diagram.
+
+    MODBUS Application Protocol V1.1b3, 6.14 and 6.15, request fields:
+    "Sub-Req. x, Reference Type 1 Byte 06", "Sub-Req. x, File Number
+    2 Bytes 0x0001 to 0xFFFF", "Sub-Req. x, Record Number 2 Bytes
+    0x0000 to 0x270F"; "Each file contains 10000 records, addressed
+    0000 to 9999 decimal or 0X0000 to 0X270F."
+
+    Figure 24 (Read File Record state diagram) and Figure 25 (Write
+    File Record state diagram): "0x07 <= Byte Count <= 0xF5", NO:
+    "ExceptionCode = 03"; "For each Sub-Req: Reference Type == OK AND
+    File Number == OK AND Record number == OK AND Starting Address +
+    Register length == OK", NO: "ExceptionCode = 02".  Error response:
+    "Error code 1 Byte 0x94" (read), "0x95" (write).
+
+    :param node_slave: node slave fixture
+    :param pdu: request PDU
+    :param code: expected exception code
+    """
+    assert _raw_pdu(UNIT, pdu) == bytes([pdu[0] | 0x80, code])
+
+
 @pytest.mark.cmd_check("nxmbserver_main")
 def test_modbus_rtu_slave_framing(node_slave: NodeSlave) -> None:
     """Bad CRC and other units get no reply; broadcasts apply silently.
@@ -442,5 +514,5 @@ def test_modbus_rtu_slave_restart(node_slave: NodeSlave) -> None:
         read = struct.pack(">BHH", 4, 1, 1)
         assert _raw_pdu(UNIT, read) == bytes([4, 2, 0, 10])
     finally:
-        _core().sendCommand(f"kill -2 {node_slave.pid}", timeout=10)
+        serial_core().sendCommand(f"kill -2 {node_slave.pid}", timeout=10)
         node_slave.pid = 0

@@ -24,6 +24,10 @@ register ``i`` starts at ``i * 100``; 100 of each.
 
 ``nxmbclient`` (system/nxmbclient) prints one ``<addr> <value>`` line
 (tab separated) per read item and ``OK`` after a write.
+
+Serial line (RTU and ASCII): the node's serial device (:data:`NODE_DEV`)
+and the host's :data:`HOST_DEV` are the two ends of one line
+(``testenv/modbus-rtu.sh``), used at :data:`BAUD` with slave :data:`UNIT`.
 """
 
 import asyncio
@@ -32,9 +36,27 @@ import threading
 from types import TracebackType
 from typing import Any, Callable, Dict, List, Optional, Tuple, Type
 
+import pytest
+import serial
 from pymodbus.simulator import DataType, SimData, SimDevice
 
 REGS = 100
+
+HOST_DEV = "/dev/ttyTL1"
+
+BAUD = 19200
+UNIT = 1
+
+# The node's end of the serial line, by CONFIG_ARCH: the sim UART, the
+# 16550 COM2 (qemu-intel64) or the virtio-serial console (rv-virt, and
+# ttyS2 on qemu-armv8a, where the PL011 console is ttyS1).
+
+NODE_DEV = {
+    "sim": "/dev/ttyTL0",
+    "x86_64": "/dev/ttyS1",
+    "risc-v": "/dev/ttyS1",
+    "arm64": "/dev/ttyS2",
+}
 
 ILLEGAL_DATA_ADDRESS = 2
 ILLEGAL_DATA_VALUE = 3
@@ -191,3 +213,94 @@ def items(lines: List[str]) -> Dict[int, int]:
         if match:
             found[int(match.group(1))] = int(match.group(2))
     return found
+
+
+def serial_core() -> Any:
+    """Return the NTFC core handler of the serial line node.
+
+    :return: ``ProductCore`` for product 0, core 0
+    """
+    return pytest.products[0].core(0)
+
+
+def node_dev() -> str:
+    """Return the node's end of the serial line.
+
+    :return: device path on the node
+    """
+    return NODE_DEV[str(serial_core().conf.kv_check("CONFIG_ARCH"))]
+
+
+def check_node_dev() -> None:
+    """Check that the node end of the line exists."""
+    dev = node_dev()
+    ret = serial_core().sendCommand(f"ls {dev}", dev.split("/")[-1])
+    assert ret == 0, f"no {dev} on the node"
+
+
+def flush_host() -> None:
+    """Drop the bytes the line stored while the host end was closed.
+
+    The line is a pseudoterminal pair: unlike a wire, it keeps what the
+    node sent while nothing on the host had it open (the request of a
+    NuttX master to a silent line).
+    """
+    with serial.Serial(HOST_DEV) as port:
+        port.reset_input_buffer()
+
+
+def serial_client(transport: str, cmd: str, timeout: int = 15) -> List[str]:
+    """Run ``nxmbclient`` against the host end of the line.
+
+    :param transport: ``rtu`` or ``ascii``
+    :param cmd: nxmbclient command and arguments
+    :param timeout: command timeout in seconds
+    :return: output lines after the command line
+    """
+    out = (
+        serial_core()
+        .sendCommandReadUntilPattern(
+            f"nxmbclient -t {transport} -d {node_dev()} -b {BAUD} {cmd}",
+            pattern=r"nsh> ",
+            timeout=timeout,
+        )
+        .output
+    )
+    return client_lines(out)
+
+
+class NodeSlave:
+    """``nxmbserver`` running in the background on the serial line node."""
+
+    def __init__(self, transport: str) -> None:
+        """Prepare, not started.
+
+        :param transport: ``rtu`` or ``ascii``
+        """
+        self.transport = transport
+        self.pid = 0
+
+    def start(self) -> None:
+        """Start ``nxmbserver`` in the background."""
+        out = (
+            serial_core()
+            .sendCommandReadUntilPattern(
+                f"nxmbserver -t {self.transport} -d {node_dev()} "
+                f"-b {BAUD} -p none &",
+                pattern=r"Server running",
+                timeout=10,
+            )
+            .output
+        )
+        found = re.search(r"nxmbserver \[(\d+):", out)
+        assert found and "Server running" in out, out
+        self.pid = int(found.group(1))
+
+    def stop(self) -> None:
+        """Stop ``nxmbserver`` with SIGINT, if started."""
+        if self.pid:
+            pid, self.pid = self.pid, 0
+            ret = serial_core().sendCommand(
+                f"kill -2 {pid}", "Shutting down", timeout=10
+            )
+            assert ret == 0, "nxmbserver did not stop"

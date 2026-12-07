@@ -24,7 +24,8 @@ Register maps and ``nxmbclient`` output: see ``_modbus_common``.
 import re
 import socket
 import struct
-from typing import Any, Iterator, List
+import time
+from typing import Any, Iterator, List, Tuple
 
 import pytest
 from _modbus_common import (
@@ -211,6 +212,241 @@ def test_modbus_slave_exception(
     :param code: expected exception code
     """
     assert _raw_request(pdu) == bytes([pdu[0] | 0x80, code])
+
+
+MBAP_LEN = 7
+
+
+def _connect() -> socket.socket:
+    """Open a TCP connection to the node0 slave.
+
+    :return: connected socket with a 3 s timeout
+    """
+    return socket.create_connection((NODE_IPS[0], NODE_PORT), timeout=3)
+
+
+def _adu(tid: int, pdu: bytes, proto: int = 0, length: int = -1) -> bytes:
+    """Build a Modbus TCP request.
+
+    :param tid: transaction identifier
+    :param pdu: function code and data
+    :param proto: protocol identifier
+    :param length: length field, the correct one by default
+    :return: MBAP header (unit 1) and PDU
+    """
+    if length < 0:
+        length = len(pdu) + 1
+    return struct.pack(">HHHB", tid, proto, length, 1) + pdu
+
+
+def _recv(sock: socket.socket, count: int) -> bytes:
+    """Read from a socket until a byte count, the end or a timeout.
+
+    :param sock: connected socket
+    :param count: number of bytes wanted
+    :return: bytes received, fewer than ``count`` if the peer closed or
+     reset the connection or sent nothing more until the timeout
+    """
+    data = b""
+    try:
+        while len(data) < count:
+            chunk = sock.recv(count - len(data))
+            if not chunk:
+                break
+            data += chunk
+    except (socket.timeout, ConnectionError):
+        pass
+    return data
+
+
+def _response(sock: socket.socket) -> Tuple[int, int, int, int, bytes]:
+    """Read one Modbus TCP response.
+
+    :param sock: connected socket
+    :return: transaction identifier, protocol identifier, length field,
+     unit identifier and PDU
+    """
+    head = _recv(sock, MBAP_LEN)
+    assert len(head) == MBAP_LEN, f"no response, got {head.hex()}"
+    tid, proto, length, unit = struct.unpack(">HHHB", head)
+    assert length >= 2, f"length field {length}"
+    return tid, proto, length, unit, _recv(sock, length - 1)
+
+
+def _read_holding(addr: int, count: int = 1) -> bytes:
+    """Build a Read Holding Registers request PDU.
+
+    :param addr: first register
+    :param count: number of registers
+    :return: request PDU
+    """
+    return struct.pack(">BHH", 3, addr, count)
+
+
+def test_modbus_slave_clients(node_slave: None) -> None:
+    """Every one of the simultaneous clients gets its own answers.
+
+    ``CONFIG_NXMODBUS_TCP_MAX_CLIENTS`` (industry/nxmodbus/Kconfig):
+    "Maximum number of simultaneous TCP client connections accepted by
+    a Modbus TCP server instance."
+
+    MODBUS Messaging on TCP/IP Implementation Guide V1.0b, 4.4.2.5
+    (MODBUS Response building): "Then the MODBUS response must be
+    returned to the right MODBUS Client using the TCP connection
+    memorized in the transaction context."
+
+    All clients stay connected; in each round every client first sends
+    a write of its own registers, then every client sends the read.
+
+    :param node_slave: node0 slave fixture
+    """
+    limit = int(_core(0).conf.kv_check("CONFIG_NXMODBUS_TCP_MAX_CLIENTS"))
+    assert limit > 1, "single client configuration"
+    socks = [_connect() for _ in range(limit)]
+    try:
+        for rnd in range(5):
+            regs = [
+                [0x1000 * (i + 1) + rnd, 0xFFFF - i, rnd * 16 + i]
+                for i in range(limit)
+            ]
+            for i, sock in enumerate(socks):
+                write = struct.pack(">BHHB3H", 16, 10 * i, 3, 6, *regs[i])
+                sock.sendall(_adu(0x100 * i + rnd, write))
+            for i, sock in enumerate(socks):
+                tid, _, _, _, pdu = _response(sock)
+                assert tid == 0x100 * i + rnd, f"client {i} tid {tid:#x}"
+                assert pdu == struct.pack(">BHH", 16, 10 * i, 3), pdu.hex()
+            for i, sock in reversed(list(enumerate(socks))):
+                sock.sendall(_adu(0x8000 + i, _read_holding(10 * i, 3)))
+            for i, sock in enumerate(socks):
+                tid, _, _, _, pdu = _response(sock)
+                assert tid == 0x8000 + i, f"client {i} tid {tid:#x}"
+                assert pdu == struct.pack(">BB3H", 3, 6, *regs[i]), pdu.hex()
+    finally:
+        for sock in socks:
+            sock.close()
+        time.sleep(1)
+
+
+def test_modbus_slave_client_limit(node_slave: None) -> None:
+    """One client more than the maximum is not served.
+
+    ``CONFIG_NXMODBUS_TCP_MAX_CLIENTS`` (industry/nxmodbus/Kconfig):
+    "Maximum number of simultaneous TCP client connections accepted by
+    a Modbus TCP server instance. Each connection uses one file
+    descriptor."
+
+    With the maximum number of clients connected, the request of one
+    more client gets no response; the connected clients are served
+    before and after it, and a new client is served once one of them
+    has closed its connection.
+
+    :param node_slave: node0 slave fixture
+    """
+    limit = int(_core(0).conf.kv_check("CONFIG_NXMODBUS_TCP_MAX_CLIENTS"))
+    request = _read_holding(99)
+    expect = struct.pack(">BBH", 3, 2, 9900)
+    socks = [_connect() for _ in range(limit)]
+    try:
+        for i, sock in enumerate(socks):
+            sock.sendall(_adu(i, request))
+            assert _response(sock)[4] == expect, f"client {i}"
+
+        try:
+            with _connect() as extra:
+                extra.sendall(_adu(0x7777, request))
+                got = _recv(extra, MBAP_LEN + len(expect))
+        except OSError:
+            got = b""
+        assert got == b"", f"client {limit + 1} served: {got.hex()}"
+
+        for i, sock in enumerate(socks):
+            sock.sendall(_adu(0x10 + i, request))
+            assert _response(sock)[4] == expect, f"client {i} after"
+
+        socks.pop().close()
+        time.sleep(1)
+        socks.append(_connect())
+        socks[-1].sendall(_adu(0x7778, request))
+        assert _response(socks[-1])[4] == expect, "client after a close"
+    finally:
+        for sock in socks:
+            sock.close()
+        time.sleep(1)
+
+
+def test_modbus_slave_mbap_header(node_slave: None) -> None:
+    """The response copies the transaction identifier of its request.
+
+    MODBUS Messaging on TCP/IP Implementation Guide V1.0b, 3.1.3 (MBAP
+    Header description): "Transaction Identifier - It is used for
+    transaction pairing, the MODBUS server copies in the response the
+    transaction identifier of the request.", "Protocol Identifier - It
+    is used for intra-system multiplexing. The MODBUS protocol is
+    identified by the value 0.", "Length - The length field is a byte
+    count of the following fields, including the Unit Identifier and
+    data fields." and, for the Unit Identifier, "This field is set by
+    the MODBUS Client in the request and must be returned with the same
+    value in the response by the server."
+
+    4.2.1.1 (General description), implementation rule 4: "Several MODBUS
+    transactions can be activated simultaneously on the same TCP
+    Connection. Remark: If this is done then the MODBUS transaction
+    identifier must be used to uniquely identify the matching requests
+    and responses."
+
+    The last two requests are sent in one segment.
+
+    :param node_slave: node0 slave fixture
+    """
+    tids = [0x0000, 0x0001, 0x00FF, 0x0100, 0x8000, 0xFFFF, 0x1234]
+    with _connect() as sock:
+        for i, tid in enumerate(tids):
+            sock.sendall(_adu(tid, _read_holding(i + 81)))
+            got = _response(sock)
+            pdu = struct.pack(">BBH", 3, 2, (i + 81) * 100)
+            assert got == (tid, 0, len(pdu) + 1, 1, pdu), got
+
+        sock.sendall(
+            _adu(0xA5A5, _read_holding(98)) + _adu(0x5A5A, _read_holding(97))
+        )
+        for tid, value in ((0xA5A5, 9800), (0x5A5A, 9700)):
+            pdu = struct.pack(">BBH", 3, 2, value)
+            assert _response(sock) == (tid, 0, len(pdu) + 1, 1, pdu)
+
+        sock.sendall(_adu(0xBEEF, _read_holding(REGS)))
+        pdu = bytes([0x83, ILLEGAL_DATA_ADDRESS])
+        assert _response(sock) == (0xBEEF, 0, len(pdu) + 1, 1, pdu)
+    time.sleep(1)
+
+
+@pytest.mark.parametrize("proto", [0x0001, 0x0100, 0xFFFF])
+def test_modbus_slave_mbap_protocol(node_slave: None, proto: int) -> None:
+    """A request with another protocol identifier gets no response.
+
+    MODBUS Messaging on TCP/IP Implementation Guide V1.0b, 4.4.2.2
+    (MODBUS PDU Checking): "The MODBUS PDU Checking function consists of
+    first parsing the MBAP Header. The Protocol Identifier field has to
+    be checked: If it is different from MODBUS protocol type, the
+    indication is simply discarded. If it is correct (= MODBUS protocol
+    type; value 0x00), a MODBUS transaction is instantiated."
+
+    The slave answers the same request with protocol identifier 0 on a
+    new connection.
+
+    :param node_slave: node0 slave fixture
+    :param proto: protocol identifier of the request
+    """
+    request = _read_holding(96)
+    with _connect() as sock:
+        sock.sendall(_adu(0x0101, request, proto=proto))
+        got = _recv(sock, MBAP_LEN + 4)
+    assert got == b"", f"response to protocol {proto:#x}: {got.hex()}"
+    time.sleep(1)
+    with _connect() as sock:
+        sock.sendall(_adu(0x0102, request))
+        assert _response(sock)[4] == struct.pack(">BBH", 3, 2, 9600)
+    time.sleep(1)
 
 
 def _client(node: int, server: str, port: int, cmd: str) -> List[str]:

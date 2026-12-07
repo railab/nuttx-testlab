@@ -629,6 +629,22 @@ peer is pymodbus (master, or slave on port 1502). Same sessions as the
      - Raw requests get the exception response: illegal data address
        (read at or across the end of the map), illegal data value
        (quantity 0 or 126, FC05 value not ``0x0000``/``0xFF00``).
+   * - ``test_modbus_slave_clients``
+     - ``CONFIG_NXMODBUS_TCP_MAX_CLIENTS`` clients stay connected; in 5
+       rounds each one writes and reads back its own registers and
+       gets its own transaction identifiers.
+   * - ``test_modbus_slave_client_limit``
+     - With the maximum number of clients connected, one more client
+       gets no response; the connected clients keep being served, and
+       a new client is served after one of them closes.
+   * - ``test_modbus_slave_mbap_header``
+     - The response copies the transaction identifier (7 values, two
+       requests in one segment, an exception response), has protocol
+       identifier 0, the unit identifier of the request and a length
+       field of the PDU size plus 1.
+   * - ``test_modbus_slave_mbap_protocol``
+     - A request with protocol identifier 1, ``0x100`` or ``0xFFFF``
+       gets no response; the slave answers on a new connection.
    * - ``test_modbus_master_read``
      - node0 reads all four tables of a host slave and prints the
        slave's values.
@@ -1463,12 +1479,54 @@ register maps as in `ip Modbus TCP`_. Sessions: ``sim-modbus-rtu``,
    * - ``test_modbus_rtu_slave_exception``
      - Raw requests get the exception response, as
        ``test_modbus_slave_exception``.
+   * - ``test_modbus_rtu_slave_file_records``
+     - Two groups written with Write File Record (FC21) are echoed and
+       read back by Read File Record (FC20) as one sub-response per
+       sub-request, with the byte counts of the specification.
+   * - ``test_modbus_rtu_slave_file_exception``
+     - FC20/FC21 with file number 0, record number 10000, a group
+       across the last record or reference type 7 get illegal data
+       address; FC20 with byte count 6 gets illegal data value.
    * - ``test_modbus_rtu_slave_framing``
      - No reply to a frame with a bad CRC or for unit 2; a broadcast
        (unit 0) write gets no reply but is applied.
    * - ``test_modbus_rtu_slave_restart``
      - ``nxmbserver`` started a second time in the same boot serves
        requests.
+
+``modbus`` ASCII
+----------------
+
+Source: ``ntfc/tests/modbus/test_modbus_ascii.py``. Modbus ASCII
+(MODBUS over Serial Line V1.02, 2.5.2) on the serial line of the
+``modbus`` module: ``nxmbserver -t ascii`` and ``nxmbclient -t ascii``
+against the pymodbus ASCII framer and raw frames. Same sessions as the
+``modbus`` module.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_modbus_ascii_master``
+     - The node reads registers and coils of a host ASCII slave and
+       its ``write-holdings`` reaches the slave and reads back.
+   * - ``test_modbus_ascii_slave_read``
+     - A host ASCII master reads all four tables with the values of
+       the nxmbserver register map.
+   * - ``test_modbus_ascii_slave_write``
+     - FC05, FC06, FC15 and FC16 writes of a host ASCII master read
+       back the written values.
+   * - ``test_modbus_ascii_slave_frame``
+     - The reply to ``:0104000C0002ED`` CRLF is one frame: colon,
+       upper case hexadecimal pairs with a correct LRC, CRLF.
+   * - ``test_modbus_ascii_slave_bad_lrc``
+     - No reply to a write with a wrong LRC (3 values) or for unit 2,
+       and the register keeps its value.
+   * - ``test_modbus_ascii_slave_colon``
+     - A colon inside a message starts a new message: one reply, to
+       the frame after the colon; the cut write is not applied.
 
 ``serial`` module
 -----------------
