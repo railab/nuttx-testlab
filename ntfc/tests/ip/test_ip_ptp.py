@@ -469,8 +469,11 @@ def test_ptp_stop_restart(net_leak: LeakCheck) -> None:
     The runs are in the foreground, so NSH has reaped the task before
     ``free`` is read.  PASS: each run ends with ``stop=0`` and
     ``exit=0``, and the heap (``free``) and the IOB and connection
-    counters are back at the values before the test.
+    counters are back at the values before the test.  The NTP client
+    that NSH starts at boot is stopped first: it allocates while it
+    polls its server, which changes ``free`` at any time.
     """
+    pytest.product.core(0).sendCommand("ntpcstop", timeout=30)
     heap = HeapCheck()
     for _ in range(3):
         verdict, _status = ptptl_run(0, "", runtime=5)
