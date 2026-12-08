@@ -38,4 +38,8 @@ ifeq ($(CONFIG_NET_PKT),y)
 CSRCS += nettl_pkt.c
 endif
 
+ifeq ($(CONFIG_NET_UDP)$(CONFIG_NETDEV_IFINDEX),yy)
+CSRCS += nettl_mcast.c
+endif
+
 include $(APPDIR)/Application.mk

@@ -48,4 +48,9 @@ int nettl_dns_reverse(FAR const char *addr);
 int nettl_pkt_check(FAR const char *name, FAR const char *ifname,
                     int timeout);
 
+/* Multicast socket driven by its peer, nettl_mcast.c */
+
+int nettl_mcast_ctrl(FAR const char *ifname, bool ipv6, uint16_t port,
+                     int timeout);
+
 #endif /* __APPS_NETTL_NETTL_H */

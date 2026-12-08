@@ -28,6 +28,9 @@ if(CONFIG_TESTLAB_NETTL)
   if(CONFIG_NET_PKT)
     list(APPEND SRCS nettl_pkt.c)
   endif()
+  if(CONFIG_NET_UDP AND CONFIG_NETDEV_IFINDEX)
+    list(APPEND SRCS nettl_mcast.c)
+  endif()
   nuttx_add_application(
     NAME
     ${CONFIG_TESTLAB_NETTL_PROGNAME}

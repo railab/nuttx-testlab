@@ -170,6 +170,7 @@ Modes of their own::
    nettl -q name [-a nameserver]
    nettl -Q addr
    nettl -K case -i ifname [-t sec]
+   nettl -G ifname [-6] [-p port] [-t sec]
 
 - ``-q name`` (``nettl_dns.c``, ``CONFIG_NETDB_DNSCLIENT``):
   ``getaddrinfo()`` with ``AF_UNSPEC``; prints ``nettl: addr <address>``
@@ -186,6 +187,15 @@ Modes of their own::
   print ``ret=<length> from=<sll_addr>``; ``pollbind`` binds the socket
   300 ms after
   poll() started).
+- ``-G ifname`` (``nettl_mcast.c``, ``CONFIG_NET_UDP`` and
+  ``CONFIG_NETDEV_IFINDEX``): one UDP socket on ``-p port`` that executes
+  the one-datagram commands of its peer and answers them: ``J<group>``
+  and ``L<group>`` join and leave a group on ``ifname``, ``O<0|1>`` sets
+  ``IP(V6)_MULTICAST_LOOP``, ``S<group>`` sends the probe ``P`` to a
+  group, ``C`` reports the probes received, ``E<data>`` echoes the
+  datagram, ``Q`` ends the run. Answers are ``<cmd> ok`` or
+  ``<cmd> err <errno>``; verdict ``nettl: PASS mcast cmds=<n>
+  probes=<n>``.
 
 Protocol: both sides fill/verify a deterministic byte pattern,
 ``byte(offset) = (offset * 31 + 7) mod 256``, keyed by the byte's

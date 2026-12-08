@@ -114,6 +114,7 @@ struct nettl_args_s
   FAR char   *dnsserver;
   FAR char   *pktcase;
   FAR char   *pktif;
+  FAR char   *mcastif;
 };
 
 /****************************************************************************
@@ -1692,6 +1693,9 @@ static void nettl_usage(FAR const char *progname)
 #ifdef CONFIG_NET_PKT
   printf("       %s -K case -i ifname [-t sec]\n", progname);
 #endif
+#if defined(CONFIG_NET_UDP) && defined(CONFIG_NETDEV_IFINDEX)
+  printf("       %s -G ifname [-6] [-p port] [-t sec]\n", progname);
+#endif
 }
 
 /* Run the selected mode; the I/O buffers belong to this run, so two
@@ -1763,7 +1767,7 @@ int main(int argc, FAR char *argv[])
 
   while ((opt = getopt(argc, argv,
                        "sc:6uUg:p:n:l:t:wD:L:EC:k:Pr:dNXSR:IMB:VAb:xq:Q:a:"
-                       "K:i:"))
+                       "K:i:G:"))
          != ERROR)
     {
       unsigned long val;
@@ -1801,6 +1805,11 @@ int main(int argc, FAR char *argv[])
           case 'B':
             args.ifname = optarg;
             break;
+#if defined(CONFIG_NET_UDP) && defined(CONFIG_NETDEV_IFINDEX)
+          case 'G':
+            args.mcastif = optarg;
+            break;
+#endif
 #if defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
           case 'b':
             args.bindcase = optarg;
@@ -2015,6 +2024,22 @@ int main(int argc, FAR char *argv[])
         }
 
       return nettl_pkt_check(args.pktcase, args.pktif, args.timeout);
+    }
+#endif
+
+#if defined(CONFIG_NET_UDP) && defined(CONFIG_NETDEV_IFINDEX)
+  /* -G is a mode of its own */
+
+  if (args.mcastif != NULL)
+    {
+      if (args.server || args.addr != NULL || args.udp || args.vsock)
+        {
+          nettl_usage(argv[0]);
+          return EXIT_FAILURE;
+        }
+
+      return nettl_mcast_ctrl(args.mcastif, args.ipv6, args.port,
+                              args.timeout);
     }
 #endif
 
