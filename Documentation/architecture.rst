@@ -874,6 +874,12 @@ targets also have ``<target>-router``
 (``ntfc/tests/tls``, ``resources: [tl-br0]``), see `TLS (tls)`_.
 ``qemu-armv8a`` also has ``qemu-armv8a-rpmsg`` (``ntfc/tests/rpmsg``),
 see `RPMSG pair (rpmsg)`_.
+``qemu-armv8a``, ``rv-virt`` and ``qemu-intel64`` also have
+``<target>-ip-autoconf`` (``ntfc/tests/ip/test_ip_autoconf.py``,
+``resources: [tl-br0]``): node0 of ``ip-pair`` alone, defconfig
+``ip-autoconf`` (``CONFIG_NET_ICMPv6_AUTOCONF``,
+``CONFIG_ICMPv6_AUTOCONF_RDNSS``, ``CONFIG_NETDEV_MULTIPLE_IPv6``, no
+static IPv6 address).
 
 ``qemu-armv8a`` and ``qemu-intel64`` have ``<target>-usb-xhci``
 (``ntfc/tests/usb``), see `USB host (usb-xhci)`_.

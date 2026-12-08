@@ -15,6 +15,10 @@ sessions:
     confpath: ntfc/configs/qemu-intel64/ip-pair/config.yaml
     testpath: ntfc/tests/ip
     resources: [tl-br0]
+  - name: "qemu-intel64-ip-autoconf"
+    confpath: ntfc/configs/qemu-intel64/ip-autoconf/config.yaml
+    testpath: ntfc/tests/ip/test_ip_autoconf.py
+    resources: [tl-br0]
   - name: "qemu-intel64-modbus-rtu"
     confpath: ntfc/configs/qemu-intel64/modbus-rtu/config.yaml
     testpath: ntfc/tests/modbus

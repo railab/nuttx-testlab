@@ -574,6 +574,133 @@ sessions as the ``ip`` module.
        sent to ff02::1 and leaving on close; both server verdicts
        ``nettl: PASS``.
 
+``ip`` multicast groups
+-----------------------
+
+Source: ``ntfc/tests/ip/test_ip_mcast_groups.py``. Node0 runs
+``nettl -G eth0`` (``apps/nettl/nettl_mcast.c``): one UDP socket that
+joins and leaves groups, sets the multicast loop option and sends to a
+group as the host tells it over UDP. The host reads the node's IGMP/MLD
+messages from ``tl-tap0``; the bridge does no IGMP/MLD snooping while
+the tests run. IPv4 (``239.42.1.x``) and IPv6 (``ff12::42xx``) variants.
+Needs ``CONFIG_NET_MCAST_MAX_GROUPS=2``. Sessions:
+``qemu-armv8a-ip-pair``, ``rv-virt-ip-pair``, ``qemu-intel64-ip-pair``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_mcast_groups_join_reports``
+     - The socket joins two groups: the node announces both (IGMP
+       Membership Report, MLD report of a listener).
+   * - ``test_mcast_groups_receive``
+     - The socket joins two groups: host datagrams to each group are
+       echoed three times.
+   * - ``test_mcast_groups_not_joined``
+     - The socket has two groups: a host datagram to a third group is
+       not echoed.
+   * - ``test_mcast_groups_leave_one_report``
+     - The socket leaves the first of two groups: the node announces
+       the leave of that group and of no other group.
+   * - ``test_mcast_groups_leave_one_receive``
+     - After leaving the first of two groups, datagrams to it are no
+       longer echoed and datagrams to the second group still are.
+   * - ``test_mcast_groups_limit``
+     - A third join fails with ``ENOBUFS`` and the two groups still
+       arrive; after a leave the third group can be joined and arrives.
+   * - ``test_mcast_leave_not_member``
+     - Leaving a group that was never joined fails with
+       ``EADDRNOTAVAIL``; the joined group still arrives.
+   * - ``test_mcast_loop_default``
+     - The socket sends one datagram to its group: the datagram is on
+       the link and the socket receives it.
+   * - ``test_mcast_loop_disabled``
+     - With the loop option 0 the datagram is on the link and the
+       socket does not receive it; with the option back at 1 it does.
+
+``ip`` VLAN
+-----------
+
+Source: ``ntfc/tests/ip/test_ip_vlan.py``. Node0 creates ``eth0.42``
+(``vconfig add eth0 42``, ``10.43.0.10``); the host has VLAN 42 on
+``tl-br0`` (``10.43.0.1``). The frames of the node are read from
+``tl-tap0``. Needs ``CONFIG_NET_VLAN``. Sessions:
+``qemu-armv8a-ip-pair``, ``rv-virt-ip-pair``, ``qemu-intel64-ip-pair``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_vlan_ping_host_to_node``
+     - Host ``ping -s 1472 -M do`` to the node's VLAN address: 0% loss;
+       the echo replies carry VID 42, PCP 0 and fill the MTU.
+   * - ``test_vlan_ping_node_to_host``
+     - node0 ``ping -s 1472`` to the host's VLAN address: 0% loss; the
+       echo requests carry VID 42, PCP 0 and fill the MTU.
+   * - ``test_vlan_udp_host_to_node``
+     - 50 host datagrams of 1472 octets to ``nettl -s -u`` on the VLAN
+       address echoed intact; the echoes carry VID 42 and fill the MTU.
+   * - ``test_vlan_udp_node_to_host``
+     - node0 client, 50 datagrams of 1472 octets to a host echo server
+       on the VLAN: ``nettl: PASS``; the datagrams carry VID 42.
+   * - ``test_vlan_pcp``
+     - ``vconfig add eth0 43 5``: node0 pings the host over VLAN 43,
+       0% loss; every frame of the node with VID 43 has PCP 5.
+   * - ``test_vlan_isolation``
+     - Ten ARP requests for the address of ``eth0.44`` sent untagged,
+       with VID 45 and with VID 42: the received frame count of
+       ``eth0.44`` does not change and nothing is sent with VID 44. Ten
+       requests with VID 44: the count rises by ten, ten replies with
+       VID 44. Needs ``CONFIG_NETDEV_STATISTICS``.
+
+``ip`` IPv6 autoconfiguration
+-----------------------------
+
+Source: ``ntfc/tests/ip/test_ip_autoconf.py``. One node with
+``CONFIG_NET_ICMPv6_AUTOCONF`` autoconfigures ``eth0`` at boot. Each
+scenario reboots the node while the host records its frames on
+``tl-tap0`` and plays, with raw frames, no one, a router (Router
+Advertisement with prefix ``fd00:42:0:1::/64`` and an RDNSS option) or
+the owner of the node's tentative address. Sessions:
+``qemu-armv8a-ip-autoconf``, ``rv-virt-ip-autoconf``,
+``qemu-intel64-ip-autoconf``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_autoconf_dad_single_probe``
+     - No router: exactly one Neighbor Solicitation from ``::``, for a
+       link-local address.
+   * - ``test_autoconf_dad_probe_format``
+     - That solicitation goes to the solicited-node address of its
+       target, with Hop Limit 255.
+   * - ``test_autoconf_dad_probe_no_slla``
+     - That solicitation has no Source Link-Layer Address option.
+   * - ``test_autoconf_rs_stops_after_ra``
+     - Router: no Router Solicitation in the 10 s after the first
+       Router Advertisement.
+   * - ``test_autoconf_prefix_address``
+     - Router: ``ifconfig`` shows the advertised prefix combined with
+       the interface identifier of the link-local address, and the node
+       answers a Neighbor Solicitation for that address.
+   * - ``test_autoconf_link_local_kept``
+     - Router: the node still answers a Neighbor Solicitation for the
+       link-local address it probed at boot.
+   * - ``test_autoconf_default_router``
+     - Router: the echo request of ``ping6 fd00:99::1`` is sent to the
+       router's MAC address.
+   * - ``test_autoconf_dad_conflict``
+     - The host answers the probe with a Neighbor Advertisement:
+       ``ifconfig`` does not show the address, the node sends nothing
+       from it and does not answer a Neighbor Solicitation for it.
+
 ``ip`` TCP
 ----------
 
