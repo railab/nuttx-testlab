@@ -115,6 +115,7 @@ struct nettl_args_s
   FAR char   *pktcase;
   FAR char   *pktif;
   FAR char   *mcastif;
+  int         churn;
 };
 
 /****************************************************************************
@@ -1696,6 +1697,9 @@ static void nettl_usage(FAR const char *progname)
 #if defined(CONFIG_NET_UDP) && defined(CONFIG_NETDEV_IFINDEX)
   printf("       %s -G ifname [-6] [-p port] [-t sec]\n", progname);
 #endif
+#ifdef NETTL_HAVE_CHURN
+  printf("       %s -Z conns -c addr [-p port] [-t sec]\n", progname);
+#endif
 }
 
 /* Run the selected mode; the I/O buffers belong to this run, so two
@@ -1767,7 +1771,7 @@ int main(int argc, FAR char *argv[])
 
   while ((opt = getopt(argc, argv,
                        "sc:6uUg:p:n:l:t:wD:L:EC:k:Pr:dNXSR:IMB:VAb:xq:Q:a:"
-                       "K:i:G:"))
+                       "K:i:G:Z:"))
          != ERROR)
     {
       unsigned long val;
@@ -1808,6 +1812,11 @@ int main(int argc, FAR char *argv[])
 #if defined(CONFIG_NET_UDP) && defined(CONFIG_NETDEV_IFINDEX)
           case 'G':
             args.mcastif = optarg;
+            break;
+#endif
+#ifdef NETTL_HAVE_CHURN
+          case 'Z':
+            args.churn = atoi(optarg);
             break;
 #endif
 #if defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
@@ -2040,6 +2049,22 @@ int main(int argc, FAR char *argv[])
 
       return nettl_mcast_ctrl(args.mcastif, args.ipv6, args.port,
                               args.timeout);
+    }
+#endif
+
+#ifdef NETTL_HAVE_CHURN
+  /* -Z is a mode of its own, with the peer of -c */
+
+  if (args.churn != 0)
+    {
+      if (args.server || args.addr == NULL || args.udp || args.vsock ||
+          args.ipv6)
+        {
+          nettl_usage(argv[0]);
+          return EXIT_FAILURE;
+        }
+
+      return nettl_churn(args.addr, args.port, args.churn, args.timeout);
     }
 #endif
 

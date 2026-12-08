@@ -171,6 +171,7 @@ Modes of their own::
    nettl -Q addr
    nettl -K case -i ifname [-t sec]
    nettl -G ifname [-6] [-p port] [-t sec]
+   nettl -Z conns -c addr [-p port] [-t sec]
 
 - ``-q name`` (``nettl_dns.c``, ``CONFIG_NETDB_DNSCLIENT``):
   ``getaddrinfo()`` with ``AF_UNSPEC``; prints ``nettl: addr <address>``
@@ -196,6 +197,15 @@ Modes of their own::
   datagram, ``Q`` ends the run. Answers are ``<cmd> ok`` or
   ``<cmd> err <errno>``; verdict ``nettl: PASS mcast cmds=<n>
   probes=<n>``.
+- ``-Z conns`` (``nettl_churn.c``, ``CONFIG_NET_TCP``, IPv4, needs
+  pthreads): for ``-t`` seconds, rounds that close up to 14 TCP sockets
+  during a non-blocking connect() to ``addr``, keep every other free
+  connection (at most ``conns``) in an open socket and call socket()
+  once for each closed socket ``CONFIG_NET_TCP_RTO`` half seconds after
+  its close(), while three threads send UDP datagrams to ``addr``;
+  passes when no socket() failed and prints ``held=<n> rounds=<n>
+  sockets=<n> failed=<n>`` (and ``errno=<errno>`` of the first failure)
+  on the verdict line.
 
 Protocol: both sides fill/verify a deterministic byte pattern,
 ``byte(offset) = (offset * 31 + 7) mod 256``, keyed by the byte's

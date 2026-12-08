@@ -31,6 +31,11 @@ if(CONFIG_TESTLAB_NETTL)
   if(CONFIG_NET_UDP AND CONFIG_NETDEV_IFINDEX)
     list(APPEND SRCS nettl_mcast.c)
   endif()
+  if(CONFIG_NET_TCP
+     AND CONFIG_NET_IPv4
+     AND NOT CONFIG_DISABLE_PTHREAD)
+    list(APPEND SRCS nettl_churn.c)
+  endif()
   nuttx_add_application(
     NAME
     ${CONFIG_TESTLAB_NETTL_PROGNAME}

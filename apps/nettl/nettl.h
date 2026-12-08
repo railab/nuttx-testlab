@@ -30,6 +30,15 @@
 #include <stdint.h>
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+#if defined(CONFIG_NET_TCP) && defined(CONFIG_NET_IPv4) && \
+    !defined(CONFIG_DISABLE_PTHREAD)
+#  define NETTL_HAVE_CHURN 1
+#endif
+
+/****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
 
@@ -52,5 +61,10 @@ int nettl_pkt_check(FAR const char *name, FAR const char *ifname,
 
 int nettl_mcast_ctrl(FAR const char *ifname, bool ipv6, uint16_t port,
                      int timeout);
+
+/* TCP socket churn, nettl_churn.c */
+
+int nettl_churn(FAR const char *addr, uint16_t port, int nconns,
+                int seconds);
 
 #endif /* __APPS_NETTL_NETTL_H */

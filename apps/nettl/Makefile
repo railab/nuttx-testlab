@@ -42,4 +42,8 @@ ifeq ($(CONFIG_NET_UDP)$(CONFIG_NETDEV_IFINDEX),yy)
 CSRCS += nettl_mcast.c
 endif
 
+ifeq ($(CONFIG_NET_TCP)$(CONFIG_NET_IPv4)$(CONFIG_DISABLE_PTHREAD),yy)
+CSRCS += nettl_churn.c
+endif
+
 include $(APPDIR)/Application.mk
