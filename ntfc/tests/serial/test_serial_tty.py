@@ -80,6 +80,9 @@ SENDBUF_BUG = (
 )
 
 VERDICT_RE = r"sertl: (?:PASS|FAIL)[^\r\n]*[\r\n]"
+
+#: Seconds a check of a failed test may still run on the node
+SHELL_FREE = 150
 FLUSHED_RE = r"sertl: (?:flushed|FAIL)[^\r\n]*[\r\n]"
 
 
@@ -133,6 +136,37 @@ def node_dev() -> None:
     dev = _node_dev()
     ret = _core().sendCommand(f"ls {dev}", dev.split("/")[-1])
     assert ret == 0, f"no {dev} on the node"
+
+
+@pytest.fixture(autouse=True)
+def shell_free() -> Iterator[None]:
+    """Wait after each test until the node shell answers again.
+
+    A check that ended without its verdict leaves ``sertl`` running, and
+    the next test would type its command into a busy shell.  The host
+    end is read meanwhile: a check that filled its output queue ends
+    only when the host takes the bytes.
+    """
+    yield
+    stop = threading.Event()
+
+    def drain() -> None:
+        with serial.Serial(HOST_DEV, 115200, timeout=0.3) as port:
+            while not stop.is_set():
+                port.read(4096)
+
+    reader = threading.Thread(target=drain, daemon=True)
+    reader.start()
+    try:
+        ret = _core().sendCommandReadUntilPattern(
+            "echo tl-shell-free",
+            pattern=r"[\r\n]tl-shell-free",
+            timeout=SHELL_FREE,
+        )
+    finally:
+        stop.set()
+        reader.join()
+    assert re.search(r"[\r\n]tl-shell-free", str(ret.output)), "shell busy"
 
 
 @contextmanager
