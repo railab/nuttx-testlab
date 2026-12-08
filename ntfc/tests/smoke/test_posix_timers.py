@@ -47,11 +47,6 @@ SENDER_PID_BUG = (
     "sched/signal/sig_kill.c:239: nxsig_kill() set si_pid to the thread "
     "ID of the sender (rtcb->pid), not its process ID"
 )
-RELOAD_DISARM_BUG = (
-    "sched/timer/timer_settime.c:492: timer_settime() sets the reload "
-    "value (pt_delay) only when it arms the timer, so disarming keeps the "
-    "old it_interval"
-)
 SETITIMER_EINVAL_BUG = (
     "sched/timer/timer_setitimer.c:152: setitimer() does not check that "
     "tv_usec is in 0..999999 and timer_settime() (timer_settime.c:484) "
@@ -70,7 +65,6 @@ def test_timer_overrun_latched() -> None:
     _posixtl("overrun_latched")
 
 
-@pytest.mark.xfail(strict=True, reason=RELOAD_DISARM_BUG)
 def test_timer_reload_on_disarm() -> None:
     """Disarming sets the reload value too.
 

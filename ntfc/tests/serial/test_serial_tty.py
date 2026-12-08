@@ -72,11 +72,6 @@ VTIME_BUG = (
     "data instead of returning 0 (case D)"
 )
 
-TCFLSH_BUG = (
-    "drivers/serial/serial.c uart_ioctl(): TCFLSH returns 0 for any "
-    "selector, never EINVAL"
-)
-
 SENDBUF_BUG = (
     "drivers/serial/uart_16550.c u16550_sendbuf(): waits for THRE before "
     "every byte, so uart_xmitchars() called from u16550_txint() spins with "
@@ -510,7 +505,6 @@ def test_serial_tcflush_both(request: pytest.FixtureRequest) -> None:
     assert result["byte"] == "5a", result
 
 
-@pytest.mark.xfail(strict=True, reason=TCFLSH_BUG)
 def test_serial_tcflush_invalid() -> None:
     """tcflush() with an unknown selector fails with EINVAL.
 

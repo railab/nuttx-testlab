@@ -112,12 +112,6 @@ FLAT_TASKS = (
     "inode, lock and shared-memory state, which hold descriptors) but "
     "not their descriptor tables"
 )
-FAT_ROOT_BUG = (
-    "fs/fat/fs_fat32dirent.c: for a long name created in the FAT12/16 "
-    "root directory the directory index is computed from "
-    "fat_cluster2sector(0) (-EINVAL), so fat_open() of the creator and "
-    "later opens get separate open-file objects with separate sizes"
-)
 
 # Verdicts of the known bugs above: anything else is a test failure
 
@@ -133,10 +127,6 @@ BUSY_SIGNATURE = r"sqltl: FAIL conc w=\d+ step=\w+ rc=5 "
 REOPEN_SIGNATURE = r"sqltl: FAIL full step=reopen rc=4874 "
 SHM_SIGNATURE = r"sqltl: FAIL shm peer=1 seen=0"
 TASKS_SIGNATURE = r"sqltl: FAIL conc (rows=\d+ counter=|w=\d+ step=task)"
-ROOT_SIGNATURE = (
-    r"sqltl: FAIL visible "
-    r"(round|step=recount rc=522 |step=open rc=14 errno=2 )"
-)
 
 
 class KnownBugError(Exception):
@@ -599,18 +589,12 @@ def test_sqlite_visible(
     row; in WAL mode five more times with B restarting the WAL first.
     ``fat-root``: the database in the root directory of the volume.
     """
-    known = ""
+    bug = where in ("fat", "fat-root") and journal == "delete"
+    _xfail(request, bug, FAT_CACHE_BUG)
+    known = CACHE_SIGNATURE if bug else ""
     if where == "fat-root":
-        reason = FAT_ROOT_BUG
-        if journal == "delete":
-            reason = f"{FAT_ROOT_BUG}; {FAT_CACHE_BUG}"
-        _xfail(request, True, reason)
-        known = ROOT_SIGNATURE
         db = f"{FAT}/vis-{journal}.db"
     else:
-        bug = where == "fat" and journal == "delete"
-        _xfail(request, bug, FAT_CACHE_BUG)
-        known = CACHE_SIGNATURE if bug else ""
         db = f"{_workdir(request, MOUNTS[where])}/visible.db"
     sqltl_pass(f"visible {db} -j {journal}", known=known)
 
