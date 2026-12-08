@@ -1,0 +1,34 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_SCHEDTL
+	tristate "schedtl: real-time scheduling test tool"
+	default n
+	depends on !DISABLE_PTHREAD && !DISABLE_MQUEUE
+	depends on PRIORITY_INHERITANCE && PRIORITY_PROTECT
+	---help---
+		Checks the order in which SCHED_FIFO threads run (POSIX
+		2.8.4 Scheduling Policies), the wake-up order of mutexes,
+		condition variables and message queues, PTHREAD_PRIO_INHERIT
+		and PTHREAD_PRIO_PROTECT mutexes and CPU affinity.  The
+		threads of a case write tags to a shared log.
+		"schedtl <case>" runs one case and prints one verdict line
+		"schedtl: PASS <case> ..." or "schedtl: FAIL <case> ...".
+
+if TESTLAB_SCHEDTL
+
+config TESTLAB_SCHEDTL_PROGNAME
+	string "Program name"
+	default "schedtl"
+
+config TESTLAB_SCHEDTL_PRIORITY
+	int "schedtl task priority"
+	default 100
+
+config TESTLAB_SCHEDTL_STACKSIZE
+	int "schedtl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif

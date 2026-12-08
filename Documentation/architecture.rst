@@ -290,6 +290,19 @@ signals sent by a thread against the POSIX text quoted at each case.
 - Verdict: ``posixtl: PASS <case>`` or ``posixtl: FAIL <case> <reason>``;
   exit 0 on PASS.
 
+``apps/schedtl``
+~~~~~~~~~~~~~~~~
+
+``schedtl`` (``CONFIG_TESTLAB_SCHEDTL``, needs pthreads, message queues,
+``PRIORITY_INHERITANCE`` and ``PRIORITY_PROTECT``) checks the order in
+which SCHED_FIFO threads run against the POSIX text quoted at each case.
+``schedtl <case>`` runs one case: the main thread sets up threads with
+explicit priorities (on SMP all on CPU 0), each thread writes one tag
+per event to a log, and the log is compared with the required order.
+
+- Verdict: ``schedtl: PASS <case> log=<log>`` or ``schedtl: FAIL <case>
+  log=<log> want=<order> <reason>``; exit 0 on PASS.
+
 ``apps/cantl``
 ~~~~~~~~~~~~~~
 
