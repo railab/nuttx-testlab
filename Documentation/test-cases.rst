@@ -444,6 +444,11 @@ sessions as the ``ip`` module above (``sim-ip-pair``,
        1`` TCP listeners each blocked in accept(), a probe client
        still allocates a socket and is refused by the host
        (``connect failed 111``). Needs ``CONFIG_SIG_DEFAULT``.
+   * - ``test_tcp_socket_churn``
+     - ``nettl -Z``: sockets closed during connect() to an address the
+       host drops; with every other connection in an open socket, one
+       socket() at the time the stack frees each closed connection, in
+       rounds for 60 s: no socket() fails (``nettl: PASS churn``).
 
 ``ip`` IPv6
 -----------
