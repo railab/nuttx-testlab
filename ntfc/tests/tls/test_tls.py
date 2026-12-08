@@ -78,16 +78,6 @@ FUTURE_ALERT_BUG = (
 )
 
 
-TCP_RECLAIM_BUG = (
-    "net/tcp/tcp_conn.c:813: tcp_alloc_conn() tries tcp_reclaim() once; "
-    "with all connections in TIME_WAIT, concurrent socket() calls pick "
-    "the same oldest connection (tcp_conn.c:686) and the loser finds it "
-    "gone at the re-check (tcp_conn.c:726), so its socket() fails with "
-    "ENOMEM while other connections can be reclaimed; the outcome "
-    "depends on the timing of the tasks"
-)
-
-
 @pytest.fixture(scope="module")
 def pki() -> Iterator[Pki]:
     """Generate the test PKI around the host's current time.
@@ -364,8 +354,6 @@ def test_tls_concurrent_sessions(
     """
     sessions = 16
     count = 32 * 1024
-    if role == "client" and core().conf.kv_check("CONFIG_SMP"):
-        pytest.skip(TCP_RECLAIM_BUG)
     if role == "client":
         with TlsServer(node.path("valid.pem"), node.path("valid.key")) as srv:
             verdict = client(
