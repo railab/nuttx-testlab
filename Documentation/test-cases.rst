@@ -259,6 +259,96 @@ its check holds. Files are on a tmpfs mounted at ``/posixtl``.
      - Open action of a path in a missing directory: ``posix_spawnp()``
        returns ``ENOENT`` or the child exits with status 127.
 
+``sched rt`` module
+-------------------
+
+Source: ``ntfc/tests/smoke/test_sched_rt.py``. Same node and sessions as
+the ``smoke`` module. Each test runs ``schedtl <case>``
+(``apps/schedtl``); PASS: ``schedtl: PASS <case>``. The threads of a
+case are SCHED_FIFO threads, on SMP all on CPU 0, that write one tag per
+event to a log; the criterion is the order of the log that the POSIX
+text quoted in ``apps/schedtl/schedtl_main.c`` requires. Priorities
+below: 0 < 1 < 2 < 3 < main thread < high.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test (cases)
+     - PASS criterion
+   * - ``test_sched_wakeup_preempts`` (``preempt_sem``, ``preempt_mq``,
+       ``preempt_timer``)
+     - A high thread in ``sem_wait()``, ``mq_receive()`` or
+       ``clock_nanosleep()`` runs before ``sem_post()``/``mq_send()`` of
+       the main thread returns, or while the main thread runs without
+       blocking past the wake-up time.
+   * - ``test_sched_fifo_preempted_head`` (``preempted_head``)
+     - A thread preempted by a high thread goes on before a runnable
+       thread of its own priority.
+   * - ``test_sched_fifo_unblocked_tail`` (``unblocked_tail``)
+     - A thread unblocked by ``sem_post()`` runs after two runnable
+       threads of its own priority.
+   * - ``test_sched_yield_order`` (``yield``)
+     - Three threads of one priority that log and ``sched_yield()``
+       three times run in turn; a thread that yields while only a lower
+       thread is runnable goes on first.
+   * - ``test_sched_setschedparam_tail`` (``setparam_tail``)
+     - ``pthread_setschedparam()``: a running thread that lowers itself,
+       a runnable thread that is raised and one that is lowered run
+       after the runnable thread already at the new priority.
+   * - ``test_sched_setschedprio_position`` (``prio_raise``,
+       ``prio_lower_other``, ``prio_lower_self``, ``prio_same_other``,
+       ``prio_same_self``)
+     - ``pthread_setschedprio()``: a raised runnable thread runs after
+       the thread at the new priority; a lowered runnable or running
+       thread runs before it; with the priority unchanged the order
+       stays.
+   * - ``test_sched_fifo_not_time_sliced`` (``fifo_noslice``)
+     - A SCHED_FIFO thread runs for three ``sched_rr_get_interval()``
+       periods before a runnable SCHED_RR thread of its priority.
+       Skipped without ``CONFIG_RR_INTERVAL``.
+   * - ``test_mutex_inherit_chain`` (``inherit_chain``,
+       ``inherit_chain_late``)
+     - ``PTHREAD_PRIO_INHERIT``: l (0) owns mutex b, m (1) owns a and
+       waits on b, h (3) waits on a. l, then m, then h run before a
+       runnable thread of priority 2. ``_late``: m blocks on b after h
+       blocks on a.
+   * - ``test_mutex_inherit_two_mutexes`` (``inherit_two``)
+     - l (0) owns mutexes a and b with waiters of priority 3 and 1.5.
+       After it unlocks a, a thread of priority 2 runs before l goes on
+       and a thread of priority 1 does not.
+   * - ``test_mutex_getschedparam_base_priority`` (``getparam``)
+     - ``pthread_getschedparam()`` of the owner of a
+       ``PTHREAD_PRIO_INHERIT`` mutex with a waiter of priority 3, and of
+       a ``PTHREAD_PRIO_PROTECT`` mutex with ceiling 3: priority 0, as
+       created.
+   * - ``test_mutex_protect_ceiling`` (``protect``, ``protect_restore``,
+       ``protect_einval``)
+     - The owner (0) of a mutex with ceiling 3 posts the semaphore of a
+       thread of priority 2 and goes on; that thread runs at the unlock.
+       ``protect_restore``: that thread then wakes a thread one priority
+       above the former owner, which runs before the former owner.
+       ``pthread_mutex_lock()`` and ``pthread_mutex_trylock()`` of the
+       main thread, above the ceiling: ``EINVAL``.
+   * - ``test_wakeup_priority_order`` (``wake_cond``, ``wake_mqrecv``,
+       ``wake_mqsend``)
+     - Threads blocked in the order 0, 2, 1 on a condition variable
+       (one ``pthread_cond_signal()`` at a time) go on in the order
+       2, 1, 0. Threads of priority 0, 2, 1, 2 in ``mq_receive()``
+       on an empty queue or in ``mq_send()`` on a full one: the first of
+       priority 2, the second of priority 2, then 1, then 0.
+   * - ``test_blocked_thread_reprioritized`` (``reprio_sem``,
+       ``reprio_mq``, ``reprio_mutex``)
+     - Three threads (0, 1, 2) blocked in ``sem_wait()``,
+       ``mq_receive()`` or ``pthread_mutex_lock()`` are set to 3
+       (``pthread_setschedprio()``), 1 and 0.5
+       (``pthread_setschedparam()``): they go on in the order of the new
+       priorities.
+   * - ``test_smp_affinity_migrates_running_thread`` (``migrate``)
+     - SMP only. A thread that never blocks reports ``sched_getcpu()``;
+       ``pthread_setaffinity_np()`` to each CPU in turn, twice: the
+       thread goes on running, on that CPU only.
+
 ``ip`` module
 -------------
 
