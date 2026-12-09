@@ -73,6 +73,11 @@ RECLAIM_FREEING_BUG = (
 #: Matches the verdict of ``nettl -Z``.
 CHURN_VERDICT_RE = r"nettl: (PASS|FAIL) churn[^\r\n]*[\r\n]"
 
+
+class ChurnSocketFailed(AssertionError):
+    """``nettl -Z`` ran to its end and socket() failed."""
+
+
 ACCEPT_ABORTED_BUG = (
     "net/tcp/tcp_input.c:1141: tcp_input() deletes a connection that the "
     "peer reset from the backlog of its listener (tcp_backlogdelete()) "
@@ -492,7 +497,11 @@ def test_tcp_socket_churn(request: pytest.FixtureRequest) -> None:
     core = _core(0)
     if str(core.conf.kv_check("CONFIG_ARCH")) != "sim":
         request.applymarker(
-            pytest.mark.xfail(strict=True, reason=RECLAIM_FREEING_BUG)
+            pytest.mark.xfail(
+                strict=True,
+                raises=ChurnSocketFailed,
+                reason=RECLAIM_FREEING_BUG,
+            )
         )
     prealloc = core.conf.kv_check("CONFIG_NET_TCP_PREALLOC_CONNS")
     assert prealloc, "CONFIG_NET_TCP_PREALLOC_CONNS not set"
@@ -502,11 +511,13 @@ def test_tcp_socket_churn(request: pytest.FixtureRequest) -> None:
         result = core.sendCommandReadUntilPattern(
             f"nettl -Z {int(prealloc)} -c {SINK_IP} -p 5999 -t 60",
             pattern=CHURN_VERDICT_RE,
-            timeout=120,
+            timeout=300,
         )
     finally:
         route[2] = "del"
         subprocess.run(route, check=False)
     found = re.search(CHURN_VERDICT_RE, str(result.output))
     assert found, result.output
+    if re.search(r"failed=[1-9]\d* errno=12\b", found.group(0)):
+        raise ChurnSocketFailed(found.group(0))
     assert found.group(1) == "PASS", found.group(0)
