@@ -29,13 +29,6 @@ pytestmark = [pytest.mark.dep_config("CONFIG_FS_LOCK_BUCKET_SIZE")]
 
 TMP = "/mnt/tmp"
 
-GETLK_OWNER_BUG = (
-    "fs/vfs/fs_lock.c file_getlk() never sets the l_pid of the request "
-    "(file_setlk() does: request.l_pid = gettid()), so "
-    "file_lock_is_conflict() compares the l_pid passed in by the caller "
-    "with the lock owner and F_GETLK reports the caller's own lock as "
-    "blocking"
-)
 ACCESS_MODE_BUG = (
     "fs/vfs/fs_lock.c file_setlk() and fs/vfs/fs_fcntl.c F_SETLK/F_SETLKW "
     "never check the lock type against f_oflags: a shared lock on a "
@@ -62,7 +55,6 @@ def tmpdir(request: pytest.FixtureRequest) -> str:
     return path
 
 
-@pytest.mark.xfail(strict=True, reason=GETLK_OWNER_BUG)
 def test_tmpfs_lock_getlk_own(tmpdir: str) -> None:
     """F_GETLK of the lock owner reports F_UNLCK.
 
