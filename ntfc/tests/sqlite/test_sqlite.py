@@ -92,13 +92,6 @@ VIRTIO_BLK_BUG = (
     "not physically adjacent: the device writes past the first page into "
     "other memory (FAT reads into SQLite buffers crash the node)"
 )
-MUNMAP_BUG = (
-    "fs/mmap/fs_rammap.c: unmap_rammap() refuses (ENOSYS) a munmap() that "
-    "does not reach the end of the mapping instead of removing the whole "
-    "pages it covers; with a page size above 32 KiB SQLite unmaps its "
-    "WAL index with a shorter length, so the mapping and the -shm file "
-    "stay until the task exits and a reopen finds the volume full"
-)
 WAL_CACHE_SKIP = (
     f"{FAT_CACHE_BUG}; in WAL mode each connection appends frames to the "
     "-wal file and reads the frames of the others through its own "
@@ -124,7 +117,6 @@ CACHE_SIGNATURE = (
 )
 # LOCK_BUG: SQLITE_BUSY until the run ends
 BUSY_SIGNATURE = r"sqltl: FAIL conc w=\d+ step=\w+ rc=5 "
-REOPEN_SIGNATURE = r"sqltl: FAIL full step=reopen rc=4874 "
 SHM_SIGNATURE = r"sqltl: FAIL shm peer=1 seen=0"
 TASKS_SIGNATURE = r"sqltl: FAIL conc (rows=\d+ counter=|w=\d+ step=task)"
 
@@ -178,18 +170,6 @@ def _xfail(request: pytest.FixtureRequest, applies: bool, reason: str) -> None:
         request.applymarker(
             pytest.mark.xfail(strict=True, reason=reason, raises=KnownBugError)
         )
-
-
-def _big_pagesize() -> bool:
-    """Tell whether sysconf(_SC_PAGESIZE) is larger than a WAL index region.
-
-    Without ``CONFIG_MM_PGSIZE`` it is ``CONFIG_PTHREAD_STACK_MIN``.
-
-    :return: True if SQLite maps the WAL index more than 32 KiB at a time
-    """
-    if kv("CONFIG_MM_PGSIZE"):
-        return False
-    return int(str(kv("CONFIG_PTHREAD_STACK_MIN") or 0)) > 32768
 
 
 def _qemu_arg(name: str) -> Path:
@@ -692,10 +672,6 @@ def test_sqlite_full(request: pytest.FixtureRequest, journal: str) -> None:
     On a freshly formatted volume, with 0, 1, 4 and 16 free blocks; the
     database recovers once space is freed, also after reopening.
     """
-    known = ""
-    if journal == "wal" and _big_pagesize():
-        known = REOPEN_SIGNATURE
-        _xfail(request, True, MUNMAP_BUG)
     out = run(f"umount {FULL}")
     assert "failed" not in out, out
     assert not _mounted(FULL)
@@ -706,5 +682,4 @@ def test_sqlite_full(request: pytest.FixtureRequest, journal: str) -> None:
     sqltl_pass(
         f"full {path}/full.db {path}/filler -j {journal}",
         timeout=600,
-        known=known,
     )
