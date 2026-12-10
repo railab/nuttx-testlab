@@ -259,6 +259,30 @@ its check holds. Files are on a tmpfs mounted at ``/posixtl``.
      - Open action of a path in a missing directory: ``posix_spawnp()``
        returns ``ENOENT`` or the child exits with status 127.
 
+``posix fd`` module
+-------------------
+
+Source: ``ntfc/tests/smoke/test_posix_fd.py``. Same node, sessions and
+``posixtl <case>`` verdict as the ``posix timers`` module.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test (case)
+     - PASS criterion
+   * - ``test_smp_wait_liveness`` (``smp_live``)
+     - 10 s of ``pselect()`` with a sigmask on one pipe, ``epoll_pwait()``
+       on another, ``sync()`` plus reads of ``/proc/self/group/fd``,
+       writers pinned to other CPUs and ``SIGUSR1`` to the ``pselect()``
+       thread every 20 ms: the run ends within 60 s, every thread makes
+       progress and each ``pselect()`` -1 is ``EINTR``.
+   * - ``test_posix_close`` (``posix_close``)
+     - ``posix_close(fd, 0)`` returns 0 and closes fd (``fcntl()``
+       ``EBADF``); ``posix_close(-1, 0)``: -1 ``EBADF``.
+   * - ``test_posix_close_invalid_flag`` (``posix_close_flag``)
+     - ``posix_close(fd, 0x40)``: 0 or -1 ``EINVAL``, and fd is closed.
+
 ``sched rt`` module
 -------------------
 
