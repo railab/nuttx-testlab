@@ -27,6 +27,10 @@ sessions:
     confpath: ntfc/configs/qemu-intel64/serial/config.yaml
     testpath: ntfc/tests/serial/test_serial_tty.py
     resources: [ttyTL0]
+  - name: "qemu-intel64-serial-ymodem"
+    confpath: ntfc/configs/qemu-intel64/serial/config.yaml
+    testpath: ntfc/tests/serial/test_serial_ymodem.py
+    resources: [ttyTL0]
   - name: "qemu-intel64-pci-serial"
     confpath: ntfc/configs/qemu-intel64/pci-serial/config.yaml
     testpath: ntfc/tests/serial/test_pci_serial.py

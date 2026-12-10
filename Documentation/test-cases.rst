@@ -2061,7 +2061,7 @@ output it cannot pass on at once.
 Source: ``ntfc/tests/serial/test_serial_ymodem.py``. ``rb`` and ``sb``
 (``apps/system/ymodem``) on the node end of the serial line, the host
 plays the other side (XMODEM/YMODEM Protocol Reference, Forsberg 1988).
-Session: ``qemu-intel64-serial``.
+Session: ``qemu-intel64-serial-ymodem`` (image of ``qemu-intel64-serial``).
 
 .. list-table::
    :header-rows: 1
