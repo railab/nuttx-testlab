@@ -29,13 +29,6 @@ pytestmark = [pytest.mark.dep_config("CONFIG_FS_LOCK_BUCKET_SIZE")]
 
 TMP = "/mnt/tmp"
 
-ACCESS_MODE_BUG = (
-    "fs/vfs/fs_lock.c file_setlk() and fs/vfs/fs_fcntl.c F_SETLK/F_SETLKW "
-    "never check the lock type against f_oflags: a shared lock on a "
-    "descriptor not open for reading and an exclusive lock on one not "
-    "open for writing are set instead of failing with EBADF"
-)
-
 
 @pytest.fixture
 def tmpdir(request: pytest.FixtureRequest) -> str:
@@ -67,7 +60,6 @@ def test_tmpfs_lock_getlk_own(tmpdir: str) -> None:
     fstl_pass(f"lock getlkown {tmpdir}/l.bin")
 
 
-@pytest.mark.xfail(strict=True, reason=ACCESS_MODE_BUG)
 def test_tmpfs_lock_wrong_access_mode(tmpdir: str) -> None:
     """F_SETLK and F_SETLKW fail with EBADF in the wrong access mode.
 
