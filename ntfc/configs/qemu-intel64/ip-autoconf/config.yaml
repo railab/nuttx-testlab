@@ -10,6 +10,7 @@ product:
     core0:
       name: 'main'
       device: 'qemu'
+      line_buffered: true
       boot_timeout: 30
       exec_path: 'qemu-system-x86_64'
       exec_args: '-m 2G -smp 4 -cpu host,+invtsc,vmware-cpuid-freq=on -enable-kvm -nographic

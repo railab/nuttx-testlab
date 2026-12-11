@@ -10,6 +10,7 @@ product:
     core0:
       name: 'main'
       device: 'qemu'
+      line_buffered: true
       exec_path: 'python3'
       exec_args: 'ntfc/tests/_vhost_user.py --device spi
                  --socket /tmp/tl-vu-qemu-intel64-spi.sock --ctl /tmp/tl-vu-qemu-intel64-spi.ctl
