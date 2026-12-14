@@ -72,13 +72,6 @@ VTIME_BUG = (
     "data instead of returning 0 (case D)"
 )
 
-SENDBUF_BUG = (
-    "drivers/serial/uart_16550.c u16550_sendbuf(): waits for THRE before "
-    "every byte, so uart_xmitchars() called from u16550_txint() spins with "
-    "interrupts masked while the line does not drain; an O_NONBLOCK "
-    "write() blocks"
-)
-
 VERDICT_RE = r"sertl: (?:PASS|FAIL)[^\r\n]*[\r\n]"
 
 #: Seconds a check of a failed test may still run on the node
@@ -181,15 +174,6 @@ def host_port(timeout: float = 1.0) -> Iterator[serial.Serial]:
             pass
         port.timeout = timeout
         yield port
-
-
-def xfail_16550(request: pytest.FixtureRequest) -> None:
-    """Mark the test as failing on a 16550 node end (:data:`SENDBUF_BUG`).
-
-    :param request: pytest request of the test
-    """
-    if str(_core().conf.kv_check("CONFIG_ARCH")) == "x86_64":
-        request.applymarker(pytest.mark.xfail(strict=True, reason=SENDBUF_BUG))
 
 
 def needs_output_backpressure() -> None:
@@ -492,7 +476,7 @@ def _check_flushed_output(data: bytes, written: int) -> None:
     )
 
 
-def test_serial_tcflush_output(request: pytest.FixtureRequest) -> None:
+def test_serial_tcflush_output() -> None:
     """TCOFLUSH discards written bytes that were not transmitted.
 
     tcflush(): "If queue_selector is TCOFLUSH, it shall flush data
@@ -500,10 +484,7 @@ def test_serial_tcflush_output(request: pytest.FixtureRequest) -> None:
     O_NONBLOCK writes until EAGAIN while the host does not read, flushes
     it and writes :data:`MARKER`: the host gets a prefix of the written
     bytes, fewer than were written, then the marker.
-
-    :param request: pytest request, to mark the 16550 case
     """
-    xfail_16550(request)
     needs_output_backpressure()
     with host_port() as port:
         out = run_until("-c oflush -t 10", FLUSHED_RE, 20)
@@ -515,15 +496,12 @@ def test_serial_tcflush_output(request: pytest.FixtureRequest) -> None:
     _check_flushed_output(data, int(match.group(1)))
 
 
-def test_serial_tcflush_both(request: pytest.FixtureRequest) -> None:
+def test_serial_tcflush_both() -> None:
     """TCIOFLUSH discards both queues.
 
     tcflush(): "If queue_selector is TCIOFLUSH, it shall flush both data
     received but not read and data written but not transmitted."
-
-    :param request: pytest request, to mark the 16550 case
     """
-    xfail_16550(request)
     needs_output_backpressure()
     with host_port() as port:
         start("-c ioflush -w 500 -t 10")
@@ -564,7 +542,7 @@ def test_serial_nonblock_read() -> None:
     assert bytes.fromhex(result["data"]) == b"12345678", result
 
 
-def test_serial_nonblock_write(request: pytest.FixtureRequest) -> None:
+def test_serial_nonblock_write() -> None:
     """O_NONBLOCK write() never blocks and loses nothing it accepted.
 
     write(): "If the O_NONBLOCK flag is set, write() shall not block the
@@ -573,10 +551,7 @@ def test_serial_nonblock_write(request: pytest.FixtureRequest) -> None:
     written. Otherwise, it shall return -1 and set errno to [EAGAIN]."
     The node writes until EAGAIN while the host does not read; then the
     host gets exactly the bytes write() accepted, in order.
-
-    :param request: pytest request, to mark the 16550 case
     """
-    xfail_16550(request)
     needs_output_backpressure()
     with host_port() as port:
         result = run("-c nbwrite -t 10", "nbwrite")
