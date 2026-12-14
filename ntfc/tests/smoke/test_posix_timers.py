@@ -47,11 +47,6 @@ SENDER_PID_BUG = (
     "sched/signal/sig_kill.c:239: nxsig_kill() set si_pid to the thread "
     "ID of the sender (rtcb->pid), not its process ID"
 )
-SETITIMER_EINVAL_BUG = (
-    "sched/timer/timer_setitimer.c:152: setitimer() does not check that "
-    "tv_usec is in 0..999999 and timer_settime() (timer_settime.c:484) "
-    "does not check tv_nsec"
-)
 
 
 @pytest.mark.xfail(strict=True, reason=OVERRUN_RESET_BUG)
@@ -96,7 +91,6 @@ def test_signal_sender_pid() -> None:
     _posixtl("sender_pid")
 
 
-@pytest.mark.xfail(strict=True, reason=SETITIMER_EINVAL_BUG)
 def test_itimer_einval() -> None:
     """setitimer() rejects a value not in canonical form.
 

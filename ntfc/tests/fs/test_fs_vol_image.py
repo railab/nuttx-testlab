@@ -109,14 +109,6 @@ ROMFS_FOLLOW_BUG = (
     "(fs/romfs/fs_romfs.c:1423 romfs_stat_common(), st_size is the "
     "target length) and open() does not read the target file"
 )
-FAT_UMOUNT_BUG = (
-    "fs/fat/fs_fat32.c:3441: fat_unbind() frees the sector cache "
-    "(fs_buffer) without fat_fscacheflush(); fat_open() creates the "
-    "directory entry only in that cache (fat_dircreate(), "
-    "fs_fat32.c:674) and fat_sync() writes nothing for a file that was "
-    "not written (fs_fat32.c:2348), so an empty file created just "
-    "before umount is not on the volume"
-)
 
 
 def _host(*cmd: str) -> str:
@@ -569,7 +561,6 @@ def test_fat_image_write(imgdir: Path, bits: int) -> None:
         assert _host_read(image, rel) == pattern(0, size, seed), rel
 
 
-@pytest.mark.xfail(strict=True, reason=FAT_UMOUNT_BUG)
 @pytest.mark.parametrize("bits", [12, 16, 32])
 def test_fat_image_create_umount(imgdir: Path, bits: int) -> None:
     """An empty file created just before umount is on the FAT volume.
