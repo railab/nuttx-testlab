@@ -62,12 +62,11 @@ ECONNABORTED = 103
 SINK_IP = "10.99.0.1"
 
 RECLAIM_FREEING_BUG = (
-    "net/tcp/tcp_conn.c:925: tcp_reclaim() gives up when the close work "
-    "of the chosen connection is already taken from the work queue, and "
-    "net/tcp/tcp_close.c:65: tcp_close_work() clears TCP_CLOSE_ARRANGED "
-    "and releases its locks before tcp_free(); in both cases "
-    "tcp_alloc_conn() finds nothing to reclaim and socket() fails with "
-    "ENOMEM while a connection is about to be freed"
+    "net/tcp/tcp_close.c:71: tcp_close_work() clears TCP_CLOSE_ARRANGED "
+    "and releases its locks before tcp_free() (net/tcp/tcp_conn.c:1250 "
+    "mempool_release()): meanwhile tcp_alloc_conn() finds no free and no "
+    "reclaimable connection and socket() fails with ENOMEM while a "
+    "connection is about to be freed"
 )
 
 #: Matches the verdict of ``nettl -Z``.
