@@ -1390,6 +1390,10 @@ POSIX. Same sessions as the ``ip`` module.
        peer sends the FIN again at 0.7 and 1.4 times
        ``CONFIG_NET_TCP_WAIT_TIMEOUT``: each gets an ACK and no RST
        (RFC 9293 3.10.7.4).
+   * - ``test_tcp_last_ack_needs_fin_ack``
+     - The peer closes first, node0 sends its FIN (LAST-ACK); an ACK
+       below the FIN and then the ACK of the FIN get no RST, one more ACK
+       gets a RST (RFC 9293 3.10.7.4, 3.5.2).
 
 ``tcp`` module
 ---------------

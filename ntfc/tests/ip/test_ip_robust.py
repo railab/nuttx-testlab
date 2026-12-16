@@ -54,7 +54,12 @@ answer to a well-formed message, that answer is checked too.
   its TCP SHOULD send a RST to show that data was lost."
 - RFC 9293, 3.10.7.4, TIME-WAIT: "The only thing that can arrive in
   this state is a retransmission of the remote FIN.  Acknowledge it,
-  and restart the 2 MSL timeout."
+  and restart the 2 MSL timeout."  LAST-ACK: "The only thing that can
+  arrive in this state is an acknowledgment of our FIN.  If our FIN is
+  now acknowledged, delete the TCB, enter the CLOSED state, and
+  return."  3.5.2: "If the connection does not exist (CLOSED), then a
+  reset is sent in response to any incoming segment except another
+  reset."
 """
 
 import re
@@ -914,6 +919,7 @@ SYN_FLOOD_PORTS = (5332, 5333)
 SYN_FLOOD_BACKLOG = 8
 SYN_FLOOD_ECHO_PORT = 5334
 TIME_WAIT_PORT = 5335
+LAST_ACK_PORT = 5337
 ECHO_BYTES = 1000
 SERVER_VERDICT_RE = r"nettl: (PASS|FAIL) rx=\d+ err=\d+[\r\n]"
 
@@ -1214,3 +1220,40 @@ def test_tcp_time_wait_dup_fin() -> None:
             if s.flags == TCP_ACK and s.ack == rcv_nxt + 1 and not s.length
         ]
         assert acks, f"no ACK for the FIN at {factor} x 2 MSL: {segs}"
+
+
+@pytest.mark.dep_config("CONFIG_NET_TCP")
+def test_tcp_last_ack_needs_fin_ack() -> None:
+    """In LAST-ACK only an ACK of the FIN of node0 closes the connection.
+
+    RFC 9293, 3.10.7.4, LAST-ACK: "The only thing that can arrive in this
+    state is an acknowledgment of our FIN.  If our FIN is now
+    acknowledged, delete the TCB, enter the CLOSED state, and return."
+    3.5.2: "If the connection does not exist (CLOSED), then a reset is
+    sent in response to any incoming segment except another reset."  The
+    peer closes first; node0 ``nettl -s`` echoes nothing, closes and
+    sends its FIN (LAST-ACK).  An ACK of SND.UNA, below the FIN, leaves
+    the connection: the ACK of the FIN after it gets no RST.  The
+    connection is then CLOSED: one more ACK gets a RST.
+    """
+    peer = TcpPeer(_node_mac(), port=LAST_ACK_PORT, sport=LAST_ACK_PORT + 1)
+    try:
+        rcv_nxt, node_nxt, _ = _tcp_connect(peer, "-t 10")
+        peer.send(rcv_nxt, node_nxt, TCP_FIN | TCP_ACK)
+        rcv_nxt += 1
+        segs = peer.receive(5, lambda s: (s.flags & TCP_FIN) != 0)
+        fins = [s for s in segs if s.flags & TCP_FIN]
+        assert fins, f"no FIN from node0: {segs}"
+        snd_una = fins[0].seq
+        peer.send(rcv_nxt, snd_una, TCP_ACK)
+        below = peer.receive(0.5, lambda s: (s.flags & TCP_RST) != 0)
+        peer.send(rcv_nxt, snd_una + 1, TCP_ACK)
+        fin_acked = peer.receive(2, lambda s: (s.flags & TCP_RST) != 0)
+        peer.send(rcv_nxt, snd_una + 1, TCP_ACK)
+        closed = peer.receive(2, lambda s: (s.flags & TCP_RST) != 0)
+    finally:
+        peer.close()
+    _assert_alive()
+    rst = [s for s in below + fin_acked if s.flags & TCP_RST]
+    assert not rst, f"connection closed by an ACK below the FIN: {rst}"
+    assert [s for s in closed if s.flags & TCP_RST], f"no RST: {closed}"
