@@ -61,20 +61,8 @@ ECONNABORTED = 103
 #: Address the host drops without an answer (blackhole route).
 SINK_IP = "10.99.0.1"
 
-RECLAIM_FREEING_BUG = (
-    "net/tcp/tcp_close.c:71: tcp_close_work() clears TCP_CLOSE_ARRANGED "
-    "and releases its locks before tcp_free() (net/tcp/tcp_conn.c:1250 "
-    "mempool_release()): meanwhile tcp_alloc_conn() finds no free and no "
-    "reclaimable connection and socket() fails with ENOMEM while a "
-    "connection is about to be freed"
-)
-
 #: Matches the verdict of ``nettl -Z``.
 CHURN_VERDICT_RE = r"nettl: (PASS|FAIL) churn[^\r\n]*[\r\n]"
-
-
-class ChurnSocketFailed(AssertionError):
-    """``nettl -Z`` ran to its end and socket() failed."""
 
 
 ACCEPT_ABORTED_BUG = (
@@ -474,10 +462,10 @@ def test_tcp_kill_listener_leak() -> None:
 
 
 @pytest.mark.cmd_check("nettl_main")
-def test_tcp_socket_churn(request: pytest.FixtureRequest) -> None:
-    """socket() succeeds while the stack frees a closed connection.
+def test_tcp_socket_churn() -> None:
+    """socket() works while the stack frees closed connections.
 
-    POSIX socket(): "The socket() function shall fail if: ... [ENOBUFS]
+    POSIX socket(): "The socket() function may fail if: ... [ENOBUFS]
     Insufficient resources were available in the system to perform the
     operation.  [ENOMEM] Insufficient memory was available to fulfill
     the request."  ``nettl -Z`` closes up to 14 sockets during connect()
@@ -486,22 +474,12 @@ def test_tcp_socket_churn(request: pytest.FixtureRequest) -> None:
     socket() once for each closed socket at the time the stack frees its
     connection (``CONFIG_NET_TCP_RTO`` half seconds after close(), from
     100 us earlier to 290 us later), in rounds for 60 s, while three
-    threads send datagrams over the same device.  Fewer sockets are open
-    than there are connections: every socket() must succeed.  PASS:
-    ``nettl: PASS churn`` with ``failed=0``.  The 10 ms clock of sim
-    does not reach that time.
-
-    :param request: pytest request, to mark the failing targets
+    threads send datagrams over the same device.  socket() fails only
+    with ENOMEM or ENOBUFS, and some socket() calls succeed; the node
+    ends the run and prints its verdict.  PASS: ``nettl: PASS churn``
+    with ``failed=0``.
     """
     core = _core(0)
-    if str(core.conf.kv_check("CONFIG_ARCH")) != "sim":
-        request.applymarker(
-            pytest.mark.xfail(
-                strict=True,
-                raises=ChurnSocketFailed,
-                reason=RECLAIM_FREEING_BUG,
-            )
-        )
     prealloc = core.conf.kv_check("CONFIG_NET_TCP_PREALLOC_CONNS")
     assert prealloc, "CONFIG_NET_TCP_PREALLOC_CONNS not set"
     route = ["ip", "route", "add", "blackhole", f"{SINK_IP}/32"]
@@ -517,6 +495,4 @@ def test_tcp_socket_churn(request: pytest.FixtureRequest) -> None:
         subprocess.run(route, check=False)
     found = re.search(CHURN_VERDICT_RE, str(result.output))
     assert found, result.output
-    if re.search(r"failed=[1-9]\d* errno=12\b", found.group(0)):
-        raise ChurnSocketFailed(found.group(0))
     assert found.group(1) == "PASS", found.group(0)

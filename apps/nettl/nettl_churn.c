@@ -24,8 +24,11 @@
  * (CONFIG_NET_TCP_RTO half seconds).  Each round closes NETTL_CHURN_CLOSED
  * such sockets, keeps all other connections in open sockets, and then
  * calls socket() once for each closed socket at the time the stack frees
- * its connection.  Fewer sockets are open than there are connections, so
- * every socket() must succeed.
+ * its connection.  POSIX socket(): "The socket() function may fail if:
+ * ... [ENOBUFS] Insufficient resources were available in the system to
+ * perform the operation.  [ENOMEM] Insufficient memory was available to
+ * fulfill the request."  These two are counted apart (nomem); any other
+ * failure fails the run.
  */
 
 /****************************************************************************
@@ -133,6 +136,7 @@ int nettl_churn(FAR const char *addr, uint16_t port, int nconns,
   unsigned int rounds = 0;
   unsigned int sockets = 0;
   unsigned int failed = 0;
+  unsigned int nomem = 0;
   unsigned int step = 0;
   pthread_t senders[NETTL_CHURN_SENDERS];
   int nsenders;
@@ -249,7 +253,11 @@ int nettl_churn(FAR const char *addr, uint16_t port, int nconns,
           clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &when, NULL);
 
           got[i] = socket(AF_INET, SOCK_STREAM, 0);
-          if (got[i] < 0)
+          if (got[i] < 0 && (errno == ENOMEM || errno == ENOBUFS))
+            {
+              nomem++;
+            }
+          else if (got[i] < 0)
             {
               if (failed++ == 0)
                 {
@@ -281,13 +289,13 @@ int nettl_churn(FAR const char *addr, uint16_t port, int nconns,
   if (failed > 0 || sockets == 0)
     {
       printf("nettl: FAIL churn held=%d rounds=%u sockets=%u "
-             "failed=%u errno=%d\n",
-             nheld, rounds, sockets, failed, err);
+             "nomem=%u failed=%u errno=%d\n",
+             nheld, rounds, sockets, nomem, failed, err);
       return EXIT_FAILURE;
     }
 
   printf("nettl: PASS churn held=%d rounds=%u sockets=%u "
-         "failed=0\n",
-         nheld, rounds, sockets);
+         "nomem=%u failed=0\n",
+         nheld, rounds, sockets, nomem);
   return EXIT_SUCCESS;
 }

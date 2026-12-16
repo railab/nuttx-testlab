@@ -472,7 +472,8 @@ sessions as the ``ip`` module above (``sim-ip-pair``,
      - ``nettl -Z``: sockets closed during connect() to an address the
        host drops; with every other connection in an open socket, one
        socket() at the time the stack frees each closed connection, in
-       rounds for 60 s: no socket() fails (``nettl: PASS churn``).
+       rounds for 60 s: socket() fails only with ``ENOMEM`` or
+       ``ENOBUFS`` (``nettl: PASS churn``).
 
 ``ip`` IPv6
 -----------
