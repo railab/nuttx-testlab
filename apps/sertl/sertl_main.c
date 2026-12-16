@@ -99,7 +99,7 @@ static void sertl_usage(FAR const char *progname)
   printf("Usage: %s [-c check] [-n bytes] [-t sec] [-M min] [-T time]\n"
          "  [-w ms] [-i iflags] [-o oflags] [-x hex] <dev>\n"
          "checks: echo vtime imap omap iflush oflush ioflush flushinval\n"
-         "  nbread nbwrite tx rx duplex\n", progname);
+         "  nbread nbwrite tx rx duplex pollwr\n", progname);
 }
 
 static int sertl_elapsed_ms(FAR const struct timespec *start)
@@ -938,6 +938,69 @@ static int sertl_duplex(int fd, FAR const struct sertl_args_s *args)
   return EXIT_SUCCESS;
 }
 
+/* Fill the output queue while the host does not read, block a second
+ * thread in write() and poll() for input with a zero timeout.
+ */
+
+static int sertl_pollwr(int fd, FAR const struct sertl_args_s *args)
+{
+  struct sertl_writer_s writer;
+  struct timespec start;
+  struct pollfd pfd;
+  pthread_t thread;
+  ssize_t written;
+  int partial;
+  int maxms;
+  int ret;
+  int ms;
+
+  if (sertl_set_nonblock(fd, true) < 0)
+    {
+      printf("sertl: FAIL pollwr fcntl errno=%d\n", errno);
+      return EXIT_FAILURE;
+    }
+
+  sertl_ready(args->dev);
+  written = sertl_flood(fd, args->timeout, &maxms, &partial);
+  if (written < 0 || sertl_set_nonblock(fd, false) < 0)
+    {
+      printf("sertl: FAIL pollwr flood errno=%d\n", errno);
+      return EXIT_FAILURE;
+    }
+
+  memset(&writer, 0, sizeof(writer));
+  writer.fd    = fd;
+  writer.count = 1;
+  ret = pthread_create(&thread, NULL, sertl_writer_main, &writer);
+  if (ret != 0)
+    {
+      printf("sertl: FAIL pollwr pthread_create=%d\n", ret);
+      return EXIT_FAILURE;
+    }
+
+  /* Let the writer block on the full output queue */
+
+  usleep(SERTL_IDLE_MS * 1000);
+
+  pfd.fd      = fd;
+  pfd.events  = POLLIN;
+  pfd.revents = 0;
+  clock_gettime(CLOCK_MONOTONIC, &start);
+  ret = poll(&pfd, 1, 0);
+  ms  = sertl_elapsed_ms(&start);
+
+  pthread_join(thread, NULL);
+  if (ret != 0 || writer.err != 0 || writer.written != 1)
+    {
+      printf("sertl: FAIL pollwr ret=%d revents=%x writer=%zu errno=%d\n",
+             ret, pfd.revents, writer.written, writer.err);
+      return EXIT_FAILURE;
+    }
+
+  printf("sertl: PASS pollwr written=%zd ms=%d\n", written, ms);
+  return EXIT_SUCCESS;
+}
+
 static int sertl_check(int fd, FAR const struct sertl_args_s *args)
 {
   FAR const char *check = args->check;
@@ -995,6 +1058,10 @@ static int sertl_check(int fd, FAR const struct sertl_args_s *args)
   else if (strcmp(check, "duplex") == 0)
     {
       return sertl_duplex(fd, args);
+    }
+  else if (strcmp(check, "pollwr") == 0)
+    {
+      return sertl_pollwr(fd, args);
     }
 
   printf("sertl: FAIL unknown check %s\n", check);

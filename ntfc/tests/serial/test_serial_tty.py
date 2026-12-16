@@ -59,6 +59,9 @@ LINE_RATE = 11520
 #: Host chunk size of the bulk tests.
 CHUNK = 64
 
+#: Seconds the host holds back reading in the poll test.
+POLL_HOLD = 3
+
 #: Byte the node writes after a flush of its output queue.
 MARKER = 0xFF
 
@@ -70,6 +73,12 @@ VTIME_BUG = (
     "not from the first byte, and its expiry returns -ETIMEDOUT instead of "
     "the bytes received (case A) or 0 (case C); MIN=0 TIME=0 waits for "
     "data instead of returning 0 (case D)"
+)
+
+POLL_BUG = (
+    "drivers/serial/serial.c uart_poll(): takes xmit.lock, which "
+    "uart_writev() holds while it waits for space in the xmit buffer, so "
+    "poll() waits for a blocked write() to finish"
 )
 
 VERDICT_RE = r"sertl: (?:PASS|FAIL)[^\r\n]*[\r\n]"
@@ -560,6 +569,27 @@ def test_serial_nonblock_write() -> None:
     assert int(result["maxms"]) < 500, result
     assert len(data) == written, f"accepted {written}, received {len(data)}"
     assert data == flood_pat(written), "output reordered or corrupted"
+
+
+@pytest.mark.xfail(strict=True, reason=POLL_BUG)
+def test_serial_poll_during_write() -> None:
+    """poll() with a zero timeout returns at once while write() blocks.
+
+    poll(): "To effect a poll, the application shall ensure that the
+    timeout argument for poll() is 0" and "If the specified time interval
+    expires without any of the defined events having occurred, the
+    function shall return."  The node fills its output queue while the
+    host does not read, blocks a second thread in write() and polls for
+    input with a zero timeout; the host drains the line
+    :data:`POLL_HOLD` seconds later.
+    """
+    needs_output_backpressure()
+    with host_port() as port:
+        start("-c pollwr -t 10")
+        time.sleep(POLL_HOLD)
+        read_all(port, idle=1.0)
+        result = verdict("pollwr", timeout=15)
+    assert int(result["ms"]) < 100, result
 
 
 def test_serial_bulk_tx() -> None:

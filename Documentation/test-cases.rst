@@ -2059,6 +2059,9 @@ output it cannot pass on at once.
      - ``O_NONBLOCK`` writes until ``EAGAIN`` while the host does not
        read: no call takes 500 ms, the host then gets exactly the
        accepted bytes in order.
+   * - ``test_serial_poll_during_write``
+     - With the output queue full and a second thread blocked in
+       ``write()``, ``poll()`` with a zero timeout returns at once.
    * - ``test_serial_bulk_tx``
      - 64 KiB from the node arrive intact and in order.
    * - ``test_serial_bulk_rx``
