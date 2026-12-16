@@ -32,7 +32,7 @@ import pytest
 Entry = Tuple[str, str]
 
 #: Verdict line printed by every hwtl subcommand.
-VERDICT = r"hwtl: (PASS|FAIL) [^\r\n]*"
+VERDICT = r"hwtl: (PASS|FAIL) [^\r\n]*(?=[\r\n])"
 
 RIGS: Dict[str, Dict[str, List[Any]]] = {
     "nucleo-g071rb": {

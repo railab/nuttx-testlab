@@ -45,7 +45,7 @@ DEVICES = ("/dev/random", "/dev/random1")
 FREE = "rng0.bin"  # entropy file of the device without a rate limit
 LIMITED = "rng1.bin"  # entropy file of the rate limited device
 HEAD = 16
-VERDICT_RE = r"fstl: (PASS|FAIL) rand [^\r\n]*"
+VERDICT_RE = r"fstl: (PASS|FAIL) rand [^\r\n]*(?=[\r\n])"
 READ_RE = (
     r"fstl: rand t=(\d+) i=(\d+) ret=(\d+) crc=([0-9a-f]{8}) "
     r"head=([0-9a-f]+) tail=(\d)"

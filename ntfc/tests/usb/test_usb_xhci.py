@@ -65,9 +65,9 @@ QMP_SOCK = "/tmp/tl-usb-qmp.sock"
 SER_SOCK = "/tmp/tl-usbser0.sock"
 IMG_DIR = Path(__file__).resolve().parents[3] / "build" / "usb"
 PROMPT_RE = r"nsh> "
-USBTL_RE = r"usbtl: (?:PASS|FAIL) [^\r\n]*"
-SERTL_RE = r"sertl: (?:PASS|FAIL) [^\r\n]*"
-FSTL_RE = r"fstl: (?:PASS|FAIL) [^\r\n]*"
+USBTL_RE = r"usbtl: (?:PASS|FAIL) [^\r\n]*(?=[\r\n])"
+SERTL_RE = r"sertl: (?:PASS|FAIL) [^\r\n]*(?=[\r\n])"
+FSTL_RE = r"fstl: (?:PASS|FAIL) [^\r\n]*(?=[\r\n])"
 
 #: Free root ports and the cold-plugged hub (QEMU port names)
 ROOT_PORTS = ["5", "6", "7", "8"]

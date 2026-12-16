@@ -92,7 +92,7 @@ def _schedtl(case: str, timeout: int = 30) -> None:
     :param case: schedtl case name
     :param timeout: seconds to wait for the verdict line
     """
-    pattern = rf"schedtl: (PASS|FAIL) {case}\b[^\r\n]*"
+    pattern = rf"schedtl: (PASS|FAIL) {case}\b[^\r\n]*(?=[\r\n])"
     out = (
         pytest.product.core(0)
         .sendCommandReadUntilPattern(

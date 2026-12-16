@@ -39,7 +39,7 @@ import pytest
 from _vhost_user import RpmbDevice, VhostCtl
 
 TIMEOUT = 10
-VERDICT_RE = r"rpmbtl: (PASS|FAIL)[^\r\n]*"
+VERDICT_RE = r"rpmbtl: (PASS|FAIL)[^\r\n]*(?=[\r\n])"
 KEY = bytes(range(32))
 NONCE = bytes.fromhex("00112233445566778899aabbccddeeff")
 

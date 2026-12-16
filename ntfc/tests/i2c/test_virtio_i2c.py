@@ -35,7 +35,7 @@ import pytest
 from _vhost_user import VhostCtl
 
 TIMEOUT = 10
-VERDICT_RE = r"i2ctl: (PASS|FAIL)[^\r\n]*"
+VERDICT_RE = r"i2ctl: (PASS|FAIL)[^\r\n]*(?=[\r\n])"
 
 EEPROM = 0x50
 ABSENT = 0x51

@@ -293,7 +293,7 @@ def test_sixlowpan_udp_interleaved(
             f"{client} -p {PORT_INLINE}", pattern=VERDICT_RE, timeout=120
         ).output
     )
-    client_re = r"nettl: (?:PASS|FAIL) tx=[^\r\n]*"
+    client_re = r"nettl: (?:PASS|FAIL) tx=[^\r\n]*(?=[\r\n])"
     if len(re.findall(client_re, out)) < 2:
         out += str(core.readUntilPattern(VERDICT_RE, timeout=60).output)
     verdicts = re.findall(client_re, out)

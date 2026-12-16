@@ -27,7 +27,7 @@ import re
 import pytest
 from _rpmsg_common import core, cpuname, run
 
-CLIENT_RE = r"rpsocktl: (PASS|FAIL) (?!server)[^\r\n]*"
+CLIENT_RE = r"rpsocktl: (PASS|FAIL) (?!server)[^\r\n]*(?=[\r\n])"
 
 STOP_PEER_BUG = (
     "drivers/rptun/rptun_ivshmem.c:848 rptun_ivshmem_stop() returns 0 "

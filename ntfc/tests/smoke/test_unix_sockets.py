@@ -109,7 +109,7 @@ def _unixtl(case: str) -> None:
 
     :param case: unixtl case name
     """
-    pattern = rf"unixtl: (PASS|FAIL) {case}\b[^\r\n]*"
+    pattern = rf"unixtl: (PASS|FAIL) {case}\b[^\r\n]*(?=[\r\n])"
     out = (
         pytest.product.core(0)
         .sendCommandReadUntilPattern(

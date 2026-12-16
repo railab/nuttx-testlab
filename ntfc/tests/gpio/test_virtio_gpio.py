@@ -39,7 +39,7 @@ from _vhost_user import VhostCtl
 
 TIMEOUT = 10
 NLINES = 8
-VERDICT_RE = r"gpiotl: (PASS|FAIL)[^\r\n]*"
+VERDICT_RE = r"gpiotl: (PASS|FAIL)[^\r\n]*(?=[\r\n])"
 
 DIRECTION_OUT = 1
 DIRECTION_IN = 2

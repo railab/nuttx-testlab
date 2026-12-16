@@ -144,7 +144,9 @@ def test_exit_ends_all_threads(request: pytest.FixtureRequest) -> None:
     out = (
         pytest.product.core(0)
         .sendCommandReadUntilPattern(
-            "exittl", pattern=r"exittl: (PASS|FAIL)[^\r\n]*", timeout=15
+            "exittl",
+            pattern=r"exittl: (PASS|FAIL)[^\r\n]*(?=[\r\n])",
+            timeout=15,
         )
         .output
     )

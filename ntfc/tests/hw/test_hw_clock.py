@@ -51,7 +51,7 @@ def test_hw_clock_accuracy() -> None:
     core.sendCtrlCmd("J")
 
     out = core.readUntilPattern(
-        pattern=r"hwtl: (PASS|FAIL) clock[^\r\n]*", timeout=10
+        pattern=r"hwtl: (PASS|FAIL) clock[^\r\n]*(?=[\r\n])", timeout=10
     ).output
     found = re.search(r"hwtl: PASS clock us=(\d+)", out)
     assert found, out

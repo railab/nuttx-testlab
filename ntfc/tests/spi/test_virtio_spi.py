@@ -38,7 +38,7 @@ import pytest
 from _vhost_user import VhostCtl
 
 TIMEOUT = 10
-VERDICT_RE = r"spitl: (PASS|FAIL)[^\r\n]*"
+VERDICT_RE = r"spitl: (PASS|FAIL)[^\r\n]*(?=[\r\n])"
 MAX_FREQ_HZ = 10000000
 
 VIRTIO_SPI_CPHA = 1 << 0

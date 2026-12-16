@@ -28,7 +28,7 @@ def posixtl_pass(case: str, timeout: int = 30) -> None:
     :param case: posixtl case name
     :param timeout: seconds to wait for the verdict line
     """
-    pattern = rf"posixtl: (PASS|FAIL) {case}\b[^\r\n]*"
+    pattern = rf"posixtl: (PASS|FAIL) {case}\b[^\r\n]*(?=[\r\n])"
     out = (
         pytest.product.core(0)
         .sendCommandReadUntilPattern(

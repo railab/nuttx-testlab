@@ -30,8 +30,8 @@ from typing import Tuple
 import pytest
 from _rpmsg_common import core, cpuname, verdict
 
-SERVER_RE = r"rpsocktl: (PASS|FAIL) server [^\r\n]*"
-CLIENT_RE = r"rpsocktl: (PASS|FAIL) (?!server)[^\r\n]*"
+SERVER_RE = r"rpsocktl: (PASS|FAIL) server [^\r\n]*(?=[\r\n])"
+CLIENT_RE = r"rpsocktl: (PASS|FAIL) (?!server)[^\r\n]*(?=[\r\n])"
 TIMEOUT = 60
 
 SOCKIF = "net/rpmsg/rpmsg_sockif.c"

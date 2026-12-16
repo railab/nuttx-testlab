@@ -39,7 +39,7 @@ import pytest
 from _qmp_common import Qmp
 
 TIMEOUT = 10
-VERDICT_RE = r"fbtl: (PASS|FAIL)[^\r\n]*"
+VERDICT_RE = r"fbtl: (PASS|FAIL)[^\r\n]*(?=[\r\n])"
 
 FB_FMT_RGB32 = 13
 

@@ -39,7 +39,7 @@ pytestmark = [
 ]
 
 SCRIPT = "/tmp/t.py"
-RESULT_RE = r"(?m)^PY(OK|FAIL)[^\r\n]*"
+RESULT_RE = r"(?m)^PY(OK|FAIL)[^\r\n]*(?=[\r\n])"
 HOST_SLIRP = "10.0.2.2"  # the host as seen from QEMU user networking
 MAX_LINE = 70
 
@@ -222,7 +222,7 @@ def test_python_thread_wakeup() -> None:
             "th.join()",
             "print('PYOK', th.is_alive())",
         ],
-        pattern=r"(?m)^(PY(OK|FAIL)|Fatal Python error)[^\r\n]*",
+        pattern=r"(?m)^(PY(OK|FAIL)|Fatal Python error)[^\r\n]*(?=[\r\n])",
     )
     assert out == "PYOK False", out
 

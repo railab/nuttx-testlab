@@ -41,7 +41,7 @@ PLAY = "/dev/audio/pcm0p"
 CAPTURE = "/dev/audio/pcm0c"
 TIMEOUT = 20
 
-VERDICT_RE = r"sndtl: (PASS|FAIL) [^\r\n]*"
+VERDICT_RE = r"sndtl: (PASS|FAIL) [^\r\n]*(?=[\r\n])"
 BUFINFO_RE = r"sndtl: bufinfo nbuffers=(\d+) size=(\d+)"
 
 AUDIO_TYPE_INPUT = 0x01

@@ -34,7 +34,7 @@ from typing import Any, Dict
 
 import pytest
 
-VERDICT_RE = r"fstl: (PASS|FAIL) [^\r\n]*"
+VERDICT_RE = r"fstl: (PASS|FAIL) [^\r\n]*(?=[\r\n])"
 PROMPT_RE = r"nsh> "
 
 

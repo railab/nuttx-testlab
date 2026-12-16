@@ -56,7 +56,7 @@ COUNT = 512
 CHUNK = 64
 
 SOCK = "/tmp/tl-ps{}.sock"
-VERDICT_RE = r"sertl: (?:PASS|FAIL) dev=/dev/ttyS\d+ [^\r\n]*"
+VERDICT_RE = r"sertl: (?:PASS|FAIL) dev=/dev/ttyS\d+ [^\r\n]*(?=[\r\n])"
 
 
 def _core() -> Any:

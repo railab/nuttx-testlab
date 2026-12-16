@@ -41,7 +41,7 @@ from _fs_common import core, fields, kv, run, verdict_of
 
 pytestmark = pytest.mark.cmd_check("sqltl_main")
 
-VERDICT_RE = r"sqltl: (PASS|FAIL) [^\r\n]*"
+VERDICT_RE = r"sqltl: (PASS|FAIL) [^\r\n]*(?=[\r\n])"
 LINE_END = r"\r*\n"
 V9FS = "/mnt/v9fs"
 FAT = "/mnt/fat"
