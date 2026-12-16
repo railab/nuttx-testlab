@@ -983,7 +983,7 @@ static int sertl_pollwr(int fd, FAR const struct sertl_args_s *args)
   usleep(SERTL_IDLE_MS * 1000);
 
   pfd.fd      = fd;
-  pfd.events  = POLLIN;
+  pfd.events  = POLLIN | POLLOUT;
   pfd.revents = 0;
   clock_gettime(CLOCK_MONOTONIC, &start);
   ret = poll(&pfd, 1, 0);
@@ -994,6 +994,18 @@ static int sertl_pollwr(int fd, FAR const struct sertl_args_s *args)
     {
       printf("sertl: FAIL pollwr ret=%d revents=%x writer=%zu errno=%d\n",
              ret, pfd.revents, writer.written, writer.err);
+      return EXIT_FAILURE;
+    }
+
+  /* The host drained the line: there is room for output again */
+
+  pfd.events  = POLLOUT;
+  pfd.revents = 0;
+  ret = poll(&pfd, 1, 0);
+  if (ret != 1 || (pfd.revents & POLLOUT) == 0)
+    {
+      printf("sertl: FAIL pollwr pollout ret=%d revents=%x\n", ret,
+             pfd.revents);
       return EXIT_FAILURE;
     }
 

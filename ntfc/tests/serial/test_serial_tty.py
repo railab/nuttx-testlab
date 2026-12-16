@@ -578,10 +578,13 @@ def test_serial_poll_during_write() -> None:
     poll(): "To effect a poll, the application shall ensure that the
     timeout argument for poll() is 0" and "If the specified time interval
     expires without any of the defined events having occurred, the
-    function shall return."  The node fills its output queue while the
-    host does not read, blocks a second thread in write() and polls for
-    input with a zero timeout; the host drains the line
-    :data:`POLL_HOLD` seconds later.
+    function shall return."  POLLOUT: "A file descriptor shall be
+    considered ready for writing when a call to an output function with
+    O_NONBLOCK clear would not block".  The node fills its output queue
+    while the host does not read, blocks a second thread in write() and
+    polls for input and output with a zero timeout: nothing is ready.
+    The host drains the line :data:`POLL_HOLD` seconds later; then
+    POLLOUT is ready.
     """
     needs_output_backpressure()
     with host_port() as port:
