@@ -54,16 +54,6 @@ NAK = 0x15
 CAN = 0x18
 CRC = 0x43
 
-YMODEM_RECV_BUG = (
-    "apps system/ymodem/ymodem.c ymodem_recv(): VMIN 255 with VTIME; the "
-    "read() of a 1 KiB block fails after 255 bytes and rb answers every "
-    "STX block with NAK"
-)
-YMODEM_SEND_BUG = (
-    "apps system/ymodem/ymodem.c ymodem_send(): keeps VMIN 0, VTIME 0 of "
-    "the port, read() never times out and sb waits forever for a silent "
-    "receiver"
-)
 
 #: Exit code of a node command, printed after it
 RC_RE = r"tl-rc=(-?\d+)"
@@ -299,7 +289,6 @@ def port() -> Iterator[serial.Serial]:
         yield p
 
 
-@pytest.mark.xfail(strict=True, reason=YMODEM_RECV_BUG)
 def test_ymodem_receive(port: serial.Serial) -> None:
     """``rb`` receives a file of 3000 bytes from the host.
 
@@ -350,9 +339,7 @@ def test_ymodem_send(port: serial.Serial) -> None:
 
 
 @pytest.mark.parametrize("prog", ["rb", "sb"])
-def test_ymodem_silent_peer(
-    request: pytest.FixtureRequest, port: serial.Serial, prog: str
-) -> None:
+def test_ymodem_silent_peer(port: serial.Serial, prog: str) -> None:
     """``rb`` and ``sb`` give up when the host never answers.
 
     Interval 5, retry 3: "Waiting interval for transmitting data ...
@@ -360,13 +347,8 @@ def test_ymodem_silent_peer(
     the program ends with a failure within a bounded time instead of
     waiting forever.
 
-    :param request: pytest request, to mark the sb case
     :param prog: ``rb`` or ``sb``
     """
-    if prog == "sb":
-        request.applymarker(
-            pytest.mark.xfail(strict=True, reason=YMODEM_SEND_BUG)
-        )
     args = f"-d {_node_dev()} --interval 5 --retry 3"
     if prog == "rb":
         cmd = f"rb {args} -f {TMP}"
