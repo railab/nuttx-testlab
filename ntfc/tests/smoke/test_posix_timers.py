@@ -21,7 +21,8 @@
 Each test runs one ``posixtl <case>``; the case and the POSIX text it
 checks are in ``apps/posixtl/posixtl_main.c``.  Sources:
 https://pubs.opengroup.org/onlinepubs/9799919799/functions/timer_getoverrun.html,
-.../timer_create.html, .../V2_chap02.html (2.4 Signal Concepts) and
+.../timer_create.html, .../sleep.html, .../V2_chap02.html (2.4 Signal
+Concepts) and
 https://pubs.opengroup.org/onlinepubs/9699919799/functions/getitimer.html.
 """
 
@@ -97,3 +98,15 @@ def test_itimer_einval() -> None:
     "[EINVAL] The value argument is not in canonical form."
     """
     _posixtl("itimer_einval")
+
+
+def test_sleep_signal() -> None:
+    """sleep() interrupted by a caught signal returns the unslept time.
+
+    "If sleep() returns due to delivery of a signal, the return value shall
+    be the "unslept" amount (the requested time minus the time actually
+    slept) in seconds."  A SIGALRM handler runs 1 s into sleep(5); the
+    return value is 5 s minus the CLOCK_MONOTONIC time slept, to within the
+    1 s unit.
+    """
+    _posixtl("sleep_signal")

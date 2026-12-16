@@ -21,7 +21,7 @@
 Each test runs one ``posixtl <case>``; the case and the POSIX text it
 checks are in ``apps/posixtl/posixtl_main.c``.  Sources (POSIX.1-2024):
 https://pubs.opengroup.org/onlinepubs/9799919799/functions/pselect.html and
-.../posix_close.html.
+.../posix_close.html and .../poll.html.
 """
 
 import pytest
@@ -70,3 +70,18 @@ def test_posix_close_invalid_flag() -> None:
     with EBADF.
     """
     posixtl("posix_close_flag")
+
+
+def test_poll_nval() -> None:
+    """poll() reports a descriptor that is not open and the entries after it.
+
+    "POLLNVAL The specified fd value is not an open file descriptor."
+    "In each pollfd structure, poll() or ppoll() shall clear the revents
+    member, except that where the application requested a report on a
+    condition by setting one of the bits of events listed above, poll() or
+    ppoll() shall set the corresponding bit in revents if the requested
+    condition is true."  "A positive value shall indicate the total number
+    of pollfd structures that have selected events".  {closed fd, pipe with
+    data}, both with POLLIN: 2, revents POLLNVAL and POLLIN.
+    """
+    posixtl("poll_nval")

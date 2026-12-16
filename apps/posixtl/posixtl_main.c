@@ -33,6 +33,7 @@
 #include <fcntl.h>
 #include <pthread.h>
 #include <sched.h>
+#include <poll.h>
 #include <signal.h>
 #include <time.h>
 #include <sys/epoll.h>
@@ -122,6 +123,10 @@ static bool posixtl_smp_live(void);
 #endif
 static bool posixtl_posix_close(void);
 static bool posixtl_posix_close_flag(void);
+#ifdef CONFIG_PIPES
+static bool posixtl_poll_nval(void);
+#endif
+static bool posixtl_sleep_signal(void);
 
 /****************************************************************************
  * Private Data
@@ -160,9 +165,17 @@ static const struct posixtl_case_s g_cases[] =
 #endif
   { "posix_close", posixtl_posix_close },
   { "posix_close_flag", posixtl_posix_close_flag },
+#ifdef CONFIG_PIPES
+  { "poll_nval", posixtl_poll_nval },
+#endif
+  { "sleep_signal", posixtl_sleep_signal },
 };
 
 static char g_reason[160];
+
+/* SIGALRM handler runs of the sleep_signal case */
+
+static volatile sig_atomic_t g_alrm;
 
 /* SIGUSR1 handler runs of the smp_live case */
 
@@ -1102,6 +1115,134 @@ static bool posixtl_posix_close_flag(void)
     }
 
   return posixtl_closed("posix_close(fd, invalid flag)", fd);
+}
+
+#ifdef CONFIG_PIPES
+/* poll(): "POLLNVAL The specified fd value is not an open file
+ * descriptor."  "In each pollfd structure, poll() or ppoll() shall clear
+ * the revents member, except that where the application requested a
+ * report on a condition by setting one of the bits of events listed
+ * above, poll() or ppoll() shall set the corresponding bit in revents if
+ * the requested condition is true."  "A positive value shall indicate the
+ * total number of pollfd structures that have selected events (that is,
+ * those for which the revents member is non-zero)."
+ *
+ * A descriptor that is not open comes before a pipe with data: both
+ * entries are reported.
+ */
+
+static bool posixtl_poll_nval(void)
+{
+  struct pollfd pfd[2];
+  int pipefd[2];
+  int closed;
+  int ret;
+  bool ok;
+
+  if (pipe(pipefd) < 0)
+    {
+      return posixtl_fail("pipe errno=%d", errno);
+    }
+
+  /* Closed after the pipe is made, so that pipe() cannot reuse it */
+
+  closed = open("/dev/null", O_RDONLY);
+  if (closed < 0)
+    {
+      posixtl_fail("open /dev/null errno=%d", errno);
+      ok = false;
+      goto out;
+    }
+
+  close(closed);
+
+  ok = write(pipefd[1], "x", 1) == 1;
+  if (!ok)
+    {
+      posixtl_fail("write pipe errno=%d", errno);
+      goto out;
+    }
+
+  memset(pfd, 0, sizeof(pfd));
+  pfd[0].fd = closed;
+  pfd[0].events = POLLIN;
+  pfd[1].fd = pipefd[0];
+  pfd[1].events = POLLIN;
+
+  errno = 0;
+  ret = poll(pfd, 2, 0);
+  ok = ret == 2 && pfd[0].revents == POLLNVAL &&
+       pfd[1].revents == POLLIN;
+  if (!ok)
+    {
+      posixtl_fail("poll={closed,pipe}=%d errno=%d revents=0x%x,0x%x, "
+                   "want 2 POLLNVAL,POLLIN", ret, errno, pfd[0].revents,
+                   pfd[1].revents);
+    }
+
+out:
+  close(pipefd[0]);
+  close(pipefd[1]);
+  return ok;
+}
+#endif
+
+static void posixtl_alrm(int signo)
+{
+  g_alrm++;
+}
+
+/* sleep(): "If sleep() returns due to delivery of a signal, the return
+ * value shall be the "unslept" amount (the requested time minus the time
+ * actually slept) in seconds."
+ *
+ * SIGALRM from alarm(1) is caught during sleep(5); the time actually
+ * slept is measured with CLOCK_MONOTONIC, and the return value must be
+ * the requested time minus it, within the one-second unit of the result.
+ */
+
+static bool posixtl_sleep_signal(void)
+{
+  struct sigaction act;
+  struct sigaction old;
+  struct timespec t0;
+  struct timespec t1;
+  long long slept;
+  long long unslept;
+  unsigned int ret;
+  bool ok;
+
+  memset(&act, 0, sizeof(act));
+  act.sa_handler = posixtl_alrm;
+  sigemptyset(&act.sa_mask);
+  if (sigaction(SIGALRM, &act, &old) < 0)
+    {
+      return posixtl_fail("sigaction(SIGALRM) errno=%d", errno);
+    }
+
+  g_alrm = 0;
+  clock_gettime(CLOCK_MONOTONIC, &t0);
+  alarm(1);
+  ret = sleep(5);
+  clock_gettime(CLOCK_MONOTONIC, &t1);
+  alarm(0);
+  sigaction(SIGALRM, &old, NULL);
+
+  slept = (t1.tv_sec - t0.tv_sec) * POSIXTL_NS_S +
+          (t1.tv_nsec - t0.tv_nsec);
+  unslept = 5 * POSIXTL_NS_S - slept;
+  ok = g_alrm == 1 && slept < 5 * POSIXTL_NS_S &&
+       (long long)ret * POSIXTL_NS_S > unslept - POSIXTL_NS_S &&
+       (long long)ret * POSIXTL_NS_S < unslept + POSIXTL_NS_S;
+  if (!ok)
+    {
+      return posixtl_fail("sleep(5) with SIGALRM after 1 s=%u alarms=%d "
+                          "slept=%lld ms, want the unslept %lld ms in s",
+                          ret, (int)g_alrm, slept / POSIXTL_NS_MS,
+                          unslept / POSIXTL_NS_MS);
+    }
+
+  return true;
 }
 
 /****************************************************************************

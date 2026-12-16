@@ -183,6 +183,9 @@ signals use ``SIGRTMIN`` with an ``SA_SIGINFO`` handler.
        ``si_pid == getpid()``.
    * - ``test_itimer_einval`` (``itimer_einval``)
      - ``setitimer()`` with tv_usec 1000000 or -1: -1 ``EINVAL``.
+   * - ``test_sleep_signal`` (``sleep_signal``)
+     - ``sleep(5)`` with a caught ``SIGALRM`` after 1 s returns the unslept
+       seconds.
 
 ``clock step`` module
 ---------------------
@@ -282,6 +285,9 @@ Source: ``ntfc/tests/smoke/test_posix_fd.py``. Same node, sessions and
        ``EBADF``); ``posix_close(-1, 0)``: -1 ``EBADF``.
    * - ``test_posix_close_invalid_flag`` (``posix_close_flag``)
      - ``posix_close(fd, 0x40)``: 0 or -1 ``EINVAL``, and fd is closed.
+   * - ``test_poll_nval`` (``poll_nval``)
+     - ``poll()`` on {closed fd, pipe with data}: 2, ``POLLNVAL`` and
+       ``POLLIN``.
 
 ``sched rt`` module
 -------------------
