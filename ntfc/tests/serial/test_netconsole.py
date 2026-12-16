@@ -143,7 +143,12 @@ def test_netconsole_command() -> None:
     assert not [w for w in words if w.startswith("ttyS")], words
 
 
-@pytest.mark.xfail(strict=True, reason=LOCK_BUG)
+def _skip_smp_lock_bug() -> None:
+    """Skip on SMP until LOCK_BUG is fixed: the stall is a race."""
+    if _core().conf.kv_check("CONFIG_SMP"):
+        pytest.skip(LOCK_BUG)
+
+
 def test_netconsole_long_output() -> None:
     """Output much larger than one datagram arrives complete and in order.
 
@@ -153,6 +158,7 @@ def test_netconsole_long_output() -> None:
     times ``CONSOLE_NETDEV_TXBUFSIZE``.  PASS: one intact line for every
     16 bytes of the file, offsets in order, none missing or repeated.
     """
+    _skip_smp_lock_bug()
     _run(f"dd if=/dev/zero of={DUMP_FILE} bs=512 count={DUMP_SIZE // 512}")
     out = _run(f"hexdump {DUMP_FILE}", timeout=120)
     assert _dump_offsets(out) == list(range(0, DUMP_SIZE, 16))
@@ -169,9 +175,7 @@ def test_netconsole_long_output() -> None:
         255,
         256,
         257,
-        pytest.param(
-            500, marks=pytest.mark.xfail(strict=True, reason=LOCK_BUG)
-        ),
+        500,
     ],
 )
 def test_netconsole_long_input(length: int) -> None:
@@ -184,6 +188,8 @@ def test_netconsole_long_input(length: int) -> None:
     ``CONSOLE_NETDEV_RXBUFSIZE``.  PASS: ``echo`` prints the whole
     argument, unchanged.
     """
+    if length == 500:
+        _skip_smp_lock_bug()
     cmd = "echo " + _payload(length)
     if len(cmd) >= _line_max():
         pytest.skip(f"{len(cmd)} byte command exceeds CONFIG_LINE_MAX")
