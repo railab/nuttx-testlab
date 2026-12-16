@@ -207,9 +207,8 @@ def test_tmpfs_open_dir_write(tmpdir: str, op: str, expect: str) -> None:
     EOPNOTSUPP when "the filesystem containing pathname does not support
     O_TMPFILE".
     """
-    before = run(f"ls {tmpdir}")
     fstl_pass(f"err {op} {tmpdir} {expect}")
-    assert run(f"ls {tmpdir}") == before
+    fstl_pass(f"ls {tmpdir} -n 0 -q")
 
 
 # tmpfs
