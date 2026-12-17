@@ -959,7 +959,8 @@ NTP client, the ``ftpd`` example, ``ptptl`` with the PTP daemon
 (``task_create()``) and MQTT-C.
 
 Driver tests check for buffer leaks: the ``net_leak`` fixture
-(``_netleak.py``) reads ``/proc/iobinfo`` on every node before a test; the
+(``_netleak.py``) reads the free IOBs (``nfree`` of the ``g_iob`` pools in
+``echo info > /proc/mempool``) on every node before a test; the
 test ends with ``net_leak.check()``, which fails when a node it used has
 fewer IOBs free afterwards (30 s settle time). Each count is the highest
 of three reads, each after a ping to the host: a driver that reclaims sent

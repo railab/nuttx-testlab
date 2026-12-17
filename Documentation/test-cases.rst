@@ -3614,7 +3614,7 @@ Tests without entries run on every board.
        floods the board with UDP.
    * - ``test_hw_eth_ifdown_ifup``
      - 5 ``ifdown``/``ifup`` cycles: the board answers pings after each,
-       and the free IOBs (``/proc/iobinfo``) are the same after the cycles.
+       and the free IOBs (``/proc/mempool``) are the same after the cycles.
    * - ``test_hw_eth_ping_burst``
      - 500 host pings 10 ms apart (56 and 1472 bytes), no loss.
    * - ``test_hw_eth_ping_sizes``

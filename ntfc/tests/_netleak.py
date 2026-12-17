@@ -25,6 +25,9 @@ from typing import Any, Dict, List, Optional
 import pytest
 from _net_common import HOST_IP
 
+#: ``nfree`` of an IOB pool in ``echo info > /proc/mempool``
+MEMPOOL_IOB_RE = re.compile(r"\bg_iob\d+:\s+\d+\s+\d+\s+\d+\s+(\d+)")
+#: ``nfree`` in ``/proc/iobinfo`` (NuttX before the IOB mempool)
 IOB_RE = re.compile(r"^\s*(\d+)\s+(-?\d+)\s+(\d+)\s+(\d+)\s*$", re.MULTILINE)
 STATS_RE = re.compile(r"\t(RX|TX):[^\n]*\n\t\s+([0-9a-fA-F ]+)")
 SETTLE_S = 30.0
@@ -45,18 +48,39 @@ def _core(node: int) -> Any:
     return pytest.products[node].core(0)
 
 
+def iob_free_core(core: Any) -> int:
+    """Return the number of free IOBs of a core.
+
+    The IOB pools are mempools ``g_iob1``.. whose usage ``echo info >
+    /proc/mempool`` prints through SYSLOG; NuttX before the IOB mempool
+    has ``/proc/iobinfo`` instead.
+
+    :param core: NTFC core handler
+    :return: sum of ``nfree`` of the IOB pools
+    """
+    ret = core.sendCommandReadUntilPattern(
+        "echo info > /proc/mempool", pattern=r"nsh> ", timeout=10
+    )
+    pools = MEMPOOL_IOB_RE.findall(str(ret.output))
+    if pools:
+        return sum(int(n) for n in pools)
+    ret = core.sendCommandReadUntilPattern(
+        "cat /proc/iobinfo", pattern=r"nsh> ", timeout=10
+    )
+    found = IOB_RE.search(str(ret.output))
+    assert (
+        found
+    ), f"no IOB pool in /proc/mempool or /proc/iobinfo: {ret.output}"
+    return int(found.group(2))
+
+
 def iob_free(node: int) -> int:
     """Return the number of free IOBs of a node.
 
     :param node: product index
-    :return: ``nfree`` column of ``/proc/iobinfo``
+    :return: see :func:`iob_free_core`
     """
-    ret = _core(node).sendCommandReadUntilPattern(
-        "cat /proc/iobinfo", pattern=r"nsh> ", timeout=10
-    )
-    found = IOB_RE.search(str(ret.output))
-    assert found, f"node {node}: no /proc/iobinfo: {ret.output}"
-    return int(found.group(2))
+    return iob_free_core(_core(node))
 
 
 def dev_stats(node: int, dev: str) -> Dict[str, List[int]]:

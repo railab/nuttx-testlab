@@ -33,6 +33,7 @@ from typing import Any, Dict, Optional, Tuple
 
 import pytest
 from _hw_rig import board
+from _netleak import iob_free_core
 
 pytestmark = [
     pytest.mark.dep_config("CONFIG_NET_TCP", "CONFIG_NET_UDP"),
@@ -215,14 +216,8 @@ def _udp_host_to_node(
 
 
 def _iob_free() -> int:
-    """Return the free IOBs (``/proc/iobinfo``)."""
-    rows = re.findall(
-        r"^\s*(\d+)\s+(\d+)\s+\d+\s+\d+",
-        _nsh("cat /proc/iobinfo"),
-        re.MULTILINE,
-    )
-    assert rows, "no /proc/iobinfo"
-    return int(rows[-1][1])
+    """Return the free IOBs, see :func:`_netleak.iob_free_core`."""
+    return iob_free_core(_core())
 
 
 def test_hw_eth_ping_sizes(addrs: Tuple[str, str]) -> None:
