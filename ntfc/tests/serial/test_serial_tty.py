@@ -75,12 +75,6 @@ VTIME_BUG = (
     "data instead of returning 0 (case D)"
 )
 
-POLL_BUG = (
-    "drivers/serial/serial.c uart_poll(): takes xmit.lock, which "
-    "uart_writev() holds while it waits for space in the xmit buffer, so "
-    "poll() waits for a blocked write() to finish"
-)
-
 VERDICT_RE = r"sertl: (?:PASS|FAIL)[^\r\n]*[\r\n]"
 
 #: Seconds a check of a failed test may still run on the node
@@ -571,7 +565,6 @@ def test_serial_nonblock_write() -> None:
     assert data == flood_pat(written), "output reordered or corrupted"
 
 
-@pytest.mark.xfail(strict=True, reason=POLL_BUG)
 def test_serial_poll_during_write() -> None:
     """poll() with a zero timeout returns at once while write() blocks.
 
