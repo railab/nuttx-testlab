@@ -21,7 +21,7 @@
  *
  * A socket closed during connect() leaves its connection to the stack,
  * which frees it after the retransmission time of the SYN
- * (CONFIG_NET_TCP_RTO half seconds).  Each round closes NETTL_CHURN_CLOSED
+ * (CONFIG_NET_TCP_RTO deciseconds).  Each round closes NETTL_CHURN_CLOSED
  * such sockets, keeps all other connections in open sockets, and then
  * calls socket() once for each closed socket at the time the stack frees
  * its connection.  POSIX socket(): "The socket() function may fail if:
@@ -69,7 +69,7 @@
 
 /* Time from close() to the free of the connection */
 
-#define NETTL_CHURN_FREE_NS  ((int64_t)CONFIG_NET_TCP_RTO * 500000000)
+#define NETTL_CHURN_FREE_NS  ((int64_t)CONFIG_NET_TCP_RTO * 100000000)
 
 /****************************************************************************
  * Private Data

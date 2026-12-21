@@ -886,9 +886,9 @@ def test_tcp_empty_segment_acks_data() -> None:
     which echoes them; the peer then sends an empty segment with SEG.SEQ
     = RCV.NXT + 1000 and SEG.ACK = the end of the echo: node0 sends
     nothing for twice the initial retransmission timeout
-    (``CONFIG_NET_TCP_RTO`` half seconds) and still answers ping6.
+    (``CONFIG_NET_TCP_RTO`` deciseconds) and still answers ping6.
     """
-    rto = int(_core().conf.kv_check("CONFIG_NET_TCP_RTO") or 3) / 2
+    rto = int(_core().conf.kv_check("CONFIG_NET_TCP_RTO") or 15) / 10
     data = pattern(0, 100)
     peer = TcpPeer(_node_mac())
     try:
@@ -958,18 +958,18 @@ def _idle(peer: TcpPeer, until: float) -> List[Segment]:
 def _synack_lifetime() -> float:
     """Return how long node0 sends the SYN-ACK of an unanswered SYN.
 
-    Kconfig help: ``NET_TCP_RTO`` (half seconds) "When the same data
-    packet is retransmitted multiple times due to timeout, the RTO will
-    be doubled. but the maximum RTO is NET_TCP_RTO * 16";
+    Kconfig help: ``NET_TCP_RTO`` "Initial retransmission timeout ...
+    in units of deciseconds (100 ms)"; RFC 6298, 5.5: "The host MUST set
+    RTO <- RTO * 2 ("back off the timer")";
     ``NET_TCP_MAXSYNRTX``: "The number of times that ... the SYN-ACK of a
     connection that a listener accepts, is sent again when no answer
     comes."
 
     :return: seconds from the first SYN-ACK to the end of the last wait
     """
-    rto = _kv_int("CONFIG_NET_TCP_RTO", 3) / 2
+    rto = _kv_int("CONFIG_NET_TCP_RTO", 15) / 10
     tries = _kv_int("CONFIG_NET_TCP_MAXSYNRTX", 5) + 1
-    return sum(min(rto * 2**i, rto * 16) for i in range(tries))
+    return sum(rto * 2**i for i in range(tries))
 
 
 def _server_verdict() -> str:

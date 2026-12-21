@@ -201,7 +201,7 @@ Modes of their own::
   pthreads): for ``-t`` seconds, rounds that close up to 14 TCP sockets
   during a non-blocking connect() to ``addr``, keep every other free
   connection (at most ``conns``) in an open socket and call socket()
-  once for each closed socket ``CONFIG_NET_TCP_RTO`` half seconds after
+  once for each closed socket ``CONFIG_NET_TCP_RTO`` deciseconds after
   its close(), while three threads send UDP datagrams to ``addr``;
   passes when no socket() failed and prints ``held=<n> rounds=<n>
   sockets=<n> failed=<n>`` (and ``errno=<errno>`` of the first failure)

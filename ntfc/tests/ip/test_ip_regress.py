@@ -472,7 +472,7 @@ def test_tcp_socket_churn() -> None:
     to an address the host drops, keeps every other free connection of
     ``CONFIG_NET_TCP_PREALLOC_CONNS`` in an open socket, and calls
     socket() once for each closed socket at the time the stack frees its
-    connection (``CONFIG_NET_TCP_RTO`` half seconds after close(), from
+    connection (``CONFIG_NET_TCP_RTO`` deciseconds after close(), from
     100 us earlier to 290 us later), in rounds for 60 s, while three
     threads send datagrams over the same device.  socket() fails only
     with ENOMEM or ENOBUFS, and some socket() calls succeed; the node
