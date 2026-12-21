@@ -78,7 +78,7 @@ def _nsh(node: int, cmd: str) -> None:
 def mounted() -> Iterator[None]:
     """Mount node 0's ``/tmp/rfs`` on node 1 for the module."""
     _nsh(0, f"mkdir {SERVER_DIR}")
-    _nsh(1, f"mkdir {CLIENT_DIR}")
+    _nsh(1, f"mkdir -p {CLIENT_DIR}")
     _nsh(
         1,
         f"mount -t rpmsgfs -o cpu={cpuname(0)},fs={SERVER_DIR} "
