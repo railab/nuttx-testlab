@@ -737,6 +737,38 @@ the owner of the node's tentative address. Sessions:
        ``ifconfig`` does not show the address, the node sends nothing
        from it and does not answer a Neighbor Solicitation for it.
 
+``ip`` netpoll
+--------------
+
+Source: ``ntfc/tests/ip/test_ip_netpoll.py``. One node with
+``CONFIG_SYSLOG_NETDEV`` and ``CONFIG_DRIVERS_NOTENET`` on virtio-net;
+the host records its frames on ``tl-tap0``. ``netpolltl`` writes a
+known pattern to ``/dev/log``. Sessions: ``qemu-armv8a-netpoll``,
+``rv-virt-netpoll``, ``rv-virt64-netpoll``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_netpoll_syslog_datagram``
+     - The pattern arrives as UDP to the broadcast address, port 6666 to
+       6666, from the node's address; valid IPv4 header checksum and
+       lengths, UDP checksum zero or valid.
+   * - ``test_netpoll_syslog_work_delay``
+     - A short write is sent within the 100 ms work delay (plus 0.4 s
+       margin) without a further write.
+   * - ``test_netpoll_syslog_long_write``
+     - One 6000-byte write arrives whole and in order, in datagrams that
+       fit a 1514-byte frame.
+   * - ``test_netpoll_syslog_ifdown``
+     - A write while ``eth0`` is down returns; output written after
+       ``ifup`` is sent.
+   * - ``test_netpoll_note_records``
+     - Note datagrams on port 50000 consist of whole note records, and
+       starting ``netpolltl`` gives its ``NOTE_START`` record.
+
 ``ip`` TCP
 ----------
 

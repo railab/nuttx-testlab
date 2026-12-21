@@ -510,6 +510,18 @@ X.509 and PEM parsing) is an Mbed TLS client/server::
   last); a failed session also prints ``tlstl: session <i> ...``. Exit
   0 on PASS.
 
+``apps/netpolltl``
+~~~~~~~~~~~~~~~~~~
+
+``netpolltl`` (``CONFIG_TESTLAB_NETPOLLTL``) writes a pattern to a file::
+
+   netpolltl write <path> <bytes> <seed>
+
+- One ``write()`` of ``<bytes>`` bytes (at most 16384); byte ``i`` is
+  ``"0123456789abcdefghijklmnopqrstuvwxyz"[(i + seed) % 36]``.
+- Verdict: ``netpolltl: PASS write n=<n> ms=<ms>`` or
+  ``netpolltl: FAIL write ...``; exit 0 on PASS.
+
 ``apps/sertl``
 ~~~~~~~~~~~~~~
 
