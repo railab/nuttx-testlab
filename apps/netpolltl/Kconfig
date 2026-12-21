@@ -1,0 +1,28 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_NETPOLLTL
+	tristate "netpolltl: netpoll output test tool"
+	default n
+	---help---
+		Writes a deterministic data pattern to a file, such as the
+		SYSLOG character device, in one write() and prints a PASS/FAIL
+		verdict line.
+
+if TESTLAB_NETPOLLTL
+
+config TESTLAB_NETPOLLTL_PROGNAME
+	string "Program name"
+	default "netpolltl"
+
+config TESTLAB_NETPOLLTL_PRIORITY
+	int "netpolltl task priority"
+	default 100
+
+config TESTLAB_NETPOLLTL_STACKSIZE
+	int "netpolltl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif
