@@ -63,12 +63,6 @@ INHERIT_CHAIN_BUG = (
     "on another PTHREAD_PRIO_INHERIT mutex does not pass the priority on "
     "to the owner of that mutex"
 )
-GETSCHEDPARAM_BOOST_BUG = (
-    "sched/sched/sched_getparam.c:168: nxsched_get_param() returns "
-    "tcb->sched_priority, the priority raised by priority inheritance "
-    "(sched/semaphore/sem_holder.c:339) or by the ceiling "
-    "(sched/semaphore/sem_protect.c:79)"
-)
 SMP_AFFINITY_RUNNING_BUG = (
     "sched/sched/sched_setpriority.c:115: for a thread that runs on "
     "another CPU, nxsched_set_affinity() (sched_setaffinity.c:147) only "
@@ -252,7 +246,6 @@ def test_mutex_inherit_two_mutexes() -> None:
     _schedtl("inherit_two")
 
 
-@pytest.mark.xfail(strict=True, reason=GETSCHEDPARAM_BOOST_BUG)
 def test_mutex_getschedparam_base_priority() -> None:
     """pthread_getschedparam() does not return a boosted priority.
 
