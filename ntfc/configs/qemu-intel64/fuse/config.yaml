@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config:
+  cwd: './external'
+  build_dir: './build/qemu-intel64/fuse'
+
+product:
+  name: "qemu-intel64-fuse"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      boot_timeout: 30
+      line_buffered: true
+      exec_path: 'python3'
+      exec_args: 'ntfc/tests/_virtiofs.py
+                 --share build/virtiofs/qemu-intel64-fuse/a /tmp/tl-vfs-qemu-intel64-fuse-a.sock
+                 --share build/virtiofs/qemu-intel64-fuse/b /tmp/tl-vfs-qemu-intel64-fuse-b.sock
+                 -- qemu-system-x86_64
+                 -m 1G -cpu host -enable-kvm -nographic -serial mon:stdio
+                 -machine memory-backend=mem
+                 -object memory-backend-memfd,id=mem,size=1G,share=on
+                 -chardev socket,id=vfsa,path=/tmp/tl-vfs-qemu-intel64-fuse-a.sock
+                 -chardev socket,id=vfsb,path=/tmp/tl-vfs-qemu-intel64-fuse-b.sock
+                 -device vhost-user-fs-pci,chardev=vfsa,tag=tlfs
+                 -device vhost-user-fs-pci,chardev=vfsb,tag=tlfs2
+                 -kernel $IMAGE_ELF'
+      defconfig: '../../boards/x86_64/qemu/qemu-intel64/configs/fuse'

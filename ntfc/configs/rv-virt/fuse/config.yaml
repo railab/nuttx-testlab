@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config:
+  cwd: './external'
+  build_dir: './build/rv-virt/fuse'
+
+product:
+  name: "rv-virt-fuse"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      boot_timeout: 30
+      line_buffered: true
+      exec_path: 'python3'
+      exec_args: 'ntfc/tests/_virtiofs.py
+                 --share build/virtiofs/rv-virt-fuse/a /tmp/tl-vfs-rv-virt-fuse-a.sock
+                 --share build/virtiofs/rv-virt-fuse/b /tmp/tl-vfs-rv-virt-fuse-b.sock
+                 -- qemu-system-riscv32
+                 -semihosting -M virt,aclint=on,memory-backend=mem -cpu rv32 -smp 1
+                 -m 128M -object memory-backend-memfd,id=mem,size=128M,share=on
+                 -bios none -nographic
+                 -global virtio-mmio.force-legacy=false
+                 -chardev socket,id=vfsa,path=/tmp/tl-vfs-rv-virt-fuse-a.sock
+                 -chardev socket,id=vfsb,path=/tmp/tl-vfs-rv-virt-fuse-b.sock
+                 -device vhost-user-fs-device,chardev=vfsa,tag=tlfs
+                 -device vhost-user-fs-device,chardev=vfsb,tag=tlfs2
+                 -kernel $IMAGE_ELF'
+      defconfig: '../../boards/risc-v/qemu-rv/rv-virt/configs/fuse'

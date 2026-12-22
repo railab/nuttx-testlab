@@ -45,6 +45,12 @@ sessions:
   - name: "qemu-armv8a-v9fs-knsh"
     confpath: ntfc/configs/qemu-armv8a/v9fs-knsh/config.yaml
     testpath: ntfc/tests/fs
+  - name: "qemu-armv8a-fuse"
+    confpath: ntfc/configs/qemu-armv8a/fuse/config.yaml
+    testpath: ntfc/tests/fuse
+  - name: "qemu-armv8a-fuse-knsh"
+    confpath: ntfc/configs/qemu-armv8a/fuse-knsh/config.yaml
+    testpath: ntfc/tests/fuse
   - name: "qemu-armv8a-sqlite"
     confpath: ntfc/configs/qemu-armv8a/sqlite/config.yaml
     testpath: ntfc/tests/sqlite

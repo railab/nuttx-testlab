@@ -2861,6 +2861,155 @@ is rate limited to 64 bytes per 100 ms. ``fstl rand`` reports every
        device: every call returns its own run of the host file, later
        runs with later calls of a thread.
 
+``fuse`` module
+---------------
+
+Sessions: ``sim-fuse``, ``qemu-armv8a-fuse``, ``qemu-armv8a-fuse-knsh``
+(kernel build), ``qemu-intel64-fuse`` and ``rv-virt-fuse``.
+
+Source: ``ntfc/tests/fuse/test_fuse_dev.py``. ``fusetl`` is the FUSE
+server over ``/dev/fuse`` (see :doc:`architecture`).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Test
+     - PASS criterion
+   * - ``test_fuse_basic``
+     - Files, directory, hard and symbolic link made through the server hold what was written; ``readdir`` types; ``statfs`` reports the server numbers and ``FUSE_SUPER_MAGIC``.
+   * - ``test_fuse_init``
+     - ``FUSE_INIT`` (major 7) comes first; with its reply delayed no other request is queued and a ``stat`` completes after it.
+   * - ``test_fuse_header``
+     - A request carries the length read, the pid, uid and gid of the caller.
+   * - ``test_fuse_errors``
+     - The error of a reply is the ``errno`` of open, create, mkdir, unlink, rename, stat, statfs, write, read, fstat and fsync.
+   * - ``test_fuse_umask``
+     - New files and directories have the umask applied.
+   * - ``test_fuse_excl``
+     - ``O_CREAT | O_EXCL`` on an existing file: ``EEXIST``.
+   * - ``test_fuse_release``
+     - A dup'ed descriptor sends one ``FUSE_RELEASE``, after both closes.
+   * - ``test_fuse_nonblock``
+     - Non-blocking ``/dev/fuse``: ``POLLIN`` while a request is queued, ``EAGAIN`` without one, ``ENODEV`` after ``umount``.
+   * - ``test_fuse_bad_reply``
+     - A reply with an unknown unique id or shorter than the header is refused.
+   * - ``test_fuse_notify``
+     - ``FUSE_NOTIFY_INVAL_INODE`` is accepted.
+   * - ``test_fuse_server_dies``
+     - When the server closes the device the waiting and later requests fail with ``ENOTCONN``/``ECONNABORTED``; ``umount`` works.
+   * - ``test_fuse_poll_notify``
+     - ``poll`` times out while nothing is ready and returns ``POLLIN`` after ``FUSE_NOTIFY_POLL``.
+   * - ``test_fuse_poll_ready``
+     - ``poll`` returns at once what the server reports ready.
+   * - ``test_fuse_ioctl``
+     - A ``_IOWR`` ioctl reaches the server with its data and returns the answer.
+   * - ``test_fuse_old_minor``
+     - A server replying protocol 7.22 (24 byte INIT reply) works.
+   * - ``test_fuse_fsync_enosys``
+     - ``fsync`` succeeds when the server answers ``ENOSYS``.
+   * - ``test_fuse_flush_on_close``
+     - Two closes of a dup'ed descriptor send two ``FUSE_FLUSH``.
+   * - ``test_fuse_forget``
+     - An unlinked, closed file gets ``FUSE_FORGET`` for all its lookups.
+   * - ``test_fuse_create_enosys``
+     - Without ``FUSE_CREATE``, ``open(O_CREAT)`` uses ``MKNOD`` and ``OPEN``.
+   * - ``test_fuse_o_trunc``
+     - ``O_TRUNC`` empties a file of a server without ``FUSE_ATOMIC_O_TRUNC``.
+   * - ``test_fuse_eperm_unmounted``
+     - ``read`` of ``/dev/fuse`` before a mount: ``EPERM``.
+   * - ``test_fuse_reply_length``
+     - A reply whose header length differs from the written size: ``EINVAL``.
+   * - ``test_fuse_notify_unknown``
+     - An unknown notification code: ``EINVAL``.
+   * - ``test_fuse_poll_events``
+     - After a notification ``poll`` reports only what the server says is ready.
+   * - ``test_fuse_poll_enosys``
+     - A file of a server without ``FUSE_POLL`` polls readable and writable.
+   * - ``test_fuse_ioctl_direction``
+     - ``_IOW`` sends no output buffer, ``_IOR`` no input.
+   * - ``test_fuse_serve_data``
+     - ``fstl`` writes and verifies a file of ``fusetl serve``.
+   * - ``test_fuse_serve_threads``
+     - Four ``fstl`` threads write and read back their files.
+   * - ``test_fuse_serve_shell``
+     - NSH ``mkdir``, ``echo``, ``cat``, ``mv``, ``ls``, ``rm``, ``rmdir``.
+
+Source: ``ntfc/tests/fuse/test_virtiofs.py``, QEMU only. ``virtiofsd``
+serves two host directories over virtio-fs; the first is mounted at
+``/mnt/vfs``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Test
+     - PASS criterion
+   * - ``test_virtiofs_mount_umount``
+     - Three times ``umount``/``mount``; a host file reads back.
+   * - ``test_virtiofs_two_devices``
+     - Two devices mount by tag in either order, each with its own files.
+   * - ``test_virtiofs_wrong_tag``
+     - Mounting an unknown tag: ``EINVAL``; the other share keeps working.
+   * - ``test_virtiofs_statfs``
+     - ``statfs`` matches the host and reports ``FUSE_SUPER_MAGIC``.
+   * - ``test_virtiofs_shell_text``
+     - ``echo``/``cat`` text is the same on both sides.
+   * - ``test_virtiofs_node_to_host``
+     - 1 byte, 4 KiB and 5 MiB written by the node match on the host.
+   * - ``test_virtiofs_host_to_node``
+     - Host data, also rewritten, reads back on the node.
+   * - ``test_virtiofs_file_ops``
+     - ``fstl trunc`` and ``iov``.
+   * - ``test_virtiofs_file_position``
+     - ``fstl pio`` and ``extend``, which check the file position.
+   * - ``test_virtiofs_shell_append``
+     - ``>>`` appends on the host.
+   * - ``test_virtiofs_concurrent``
+     - Eight threads write their own files.
+   * - ``test_virtiofs_sync``
+     - ``fsync`` succeeds.
+   * - ``test_virtiofs_stat``
+     - Size, mode, times, links and owner match the host.
+   * - ``test_virtiofs_chmod``
+     - ``chmod`` changes the host mode.
+   * - ``test_virtiofs_utime``
+     - ``utimens`` changes the host times.
+   * - ``test_virtiofs_host_changes``
+     - Host create, rename and removal are seen at once.
+   * - ``test_virtiofs_mkdir_rename_remove``
+     - ``mkdir``, directory rename, ``rm`` and ``rmdir`` happen on the host.
+   * - ``test_virtiofs_errno``
+     - ``ENOENT``, ``EEXIST``, ``ENOTDIR``, ``EISDIR``.
+   * - ``test_virtiofs_readdir``
+     - 300 entries are each listed once.
+   * - ``test_virtiofs_readdir_ino``
+     - ``d_ino`` equals ``st_ino``.
+   * - ``test_virtiofs_readdir_long_name``
+     - Host names longer than ``NAME_MAX`` hide no other entry.
+   * - ``test_virtiofs_deep_path``
+     - A file 14 directories deep.
+   * - ``test_virtiofs_path``
+     - ``F_GETPATH`` returns the path opened.
+   * - ``test_virtiofs_symlink``
+     - ``symlink`` makes a host link; ``readlink``, open and ``unlink`` use it.
+   * - ``test_virtiofs_host_symlink``
+     - Relative host links to a file, a directory and a link are followed.
+   * - ``test_virtiofs_symlink_dotdot``
+     - A host link to ``../top`` is followed.
+   * - ``test_virtiofs_absolute_symlink``
+     - A link with an absolute target is followed.
+   * - ``test_virtiofs_hardlink``
+     - ``ln`` gives a second name of the same inode.
+   * - ``test_virtiofs_unlink_open``
+     - An unlinked file stays readable through its descriptor.
+   * - ``test_virtiofs_seek_cur``
+     - ``lseek(SEEK_CUR)`` is relative to the file position.
+   * - ``test_virtiofs_poll_regular``
+     - A regular file polls readable and writable.
+   * - ``test_virtiofs_unlink_frees_space``
+     - Removed, closed files are not held open by the host server.
+
 ``fs`` module
 -------------
 

@@ -1,0 +1,30 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_FUSETL
+	tristate "fusetl: FUSE and virtio-fs test tool"
+	default n
+	depends on !DISABLE_MOUNTPOINT && !DISABLE_PTHREAD
+	---help---
+		A FUSE server over /dev/fuse (in-memory file system, run in
+		the background or inside one check) with checks of the FUSE
+		protocol, and file checks on any mounted directory.  Each run
+		prints one PASS/FAIL verdict line.
+
+if TESTLAB_FUSETL
+
+config TESTLAB_FUSETL_PROGNAME
+	string "Program name"
+	default "fusetl"
+
+config TESTLAB_FUSETL_PRIORITY
+	int "fusetl task priority"
+	default 100
+
+config TESTLAB_FUSETL_STACKSIZE
+	int "fusetl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif

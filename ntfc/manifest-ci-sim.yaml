@@ -82,3 +82,6 @@ sessions:
   - name: "sim-pgrp"
     confpath: ntfc/configs/sim/pgrp/config.yaml
     testpath: ntfc/tests/pgrp
+  - name: "sim-fuse"
+    confpath: ntfc/configs/sim/fuse/config.yaml
+    testpath: ntfc/tests/fuse

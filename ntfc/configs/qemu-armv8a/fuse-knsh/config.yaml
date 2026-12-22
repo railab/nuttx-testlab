@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Kernel build: NTFC starts QEMU in the build directory, so tlbin (path=.)
+# exports the build with the programs in bin/ and the host paths are
+# relative to it.
+
+config:
+  cwd: './external'
+  build_dir: './build/qemu-armv8a/fuse-knsh'
+
+product:
+  name: "qemu-armv8a-fuse-knsh"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      boot_timeout: 30
+      line_buffered: true
+      exec_path: 'python3'
+      exec_args: '../../../../ntfc/tests/_virtiofs.py
+                 --share ../../../../build/virtiofs/qemu-armv8a-fuse-knsh/a /tmp/tl-vfs-qemu-armv8a-fuse-knsh-a.sock
+                 --share ../../../../build/virtiofs/qemu-armv8a-fuse-knsh/b /tmp/tl-vfs-qemu-armv8a-fuse-knsh-b.sock
+                 -- qemu-system-aarch64
+                 -cpu cortex-a53 -nographic
+                 -machine virt,virtualization=on,gic-version=3,memory-backend=mem
+                 -m 128M -object memory-backend-memfd,id=mem,size=128M,share=on
+                 -net none -chardev stdio,id=con,mux=on
+                 -serial chardev:con -mon chardev=con,mode=readline
+                 -global virtio-mmio.force-legacy=false
+                 -chardev socket,id=vfsa,path=/tmp/tl-vfs-qemu-armv8a-fuse-knsh-a.sock
+                 -chardev socket,id=vfsb,path=/tmp/tl-vfs-qemu-armv8a-fuse-knsh-b.sock
+                 -device vhost-user-fs-device,chardev=vfsa,tag=tlfs
+                 -device vhost-user-fs-device,chardev=vfsb,tag=tlfs2
+                 -fsdev local,id=tlbin,security_model=none,readonly=on,path=.
+                 -device virtio-9p-device,fsdev=tlbin,mount_tag=tlbin
+                 -kernel $IMAGE_ELF'
+      defconfig: '../../boards/arm64/qemu/qemu-armv8a/configs/fuse-knsh'

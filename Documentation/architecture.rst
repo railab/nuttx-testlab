@@ -471,6 +471,23 @@ PASS. It uses only POSIX calls, so it works on any file system::
   verdict ``fstl: PASS|FAIL twofd partial=<n> whole=<n>``, the bytes
   read with their old value.
 
+``apps/fusetl``
+~~~~~~~~~~~~~~~
+
+``fusetl`` (``CONFIG_TESTLAB_FUSETL``) is a FUSE server over
+``/dev/fuse`` with an in-memory file system, and checks around it. Each
+run prints ``fusetl: PASS|FAIL <check> ...``::
+
+   fusetl <check>              server thread, mounted at /mnt/fuse
+   fusetl serve <dir> &        serve dir until it is unmounted
+   fusetl seekcur|pollreg|unlinkopen <dir>
+
+virtio-fs sessions: ``ntfc/tests/_virtiofs.py`` is the QEMU product's
+``exec_path``. It starts one ``virtiofsd`` (vhost-user) per ``--share``
+directory (``build/virtiofs/<product>/a`` and ``b``, tags ``tlfs`` and
+``tlfs2``) and replaces itself with QEMU, whose memory is a shared
+``memory-backend-memfd``.
+
 ``apps/elftl``
 ~~~~~~~~~~~~~~
 

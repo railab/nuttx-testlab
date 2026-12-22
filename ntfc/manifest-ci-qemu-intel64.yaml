@@ -76,6 +76,9 @@ sessions:
   - name: "qemu-intel64-v9fs-knsh"
     confpath: ntfc/configs/qemu-intel64/v9fs-knsh/config.yaml
     testpath: ntfc/tests/fs
+  - name: "qemu-intel64-fuse"
+    confpath: ntfc/configs/qemu-intel64/fuse/config.yaml
+    testpath: ntfc/tests/fuse
   - name: "qemu-intel64-sqlite"
     confpath: ntfc/configs/qemu-intel64/sqlite/config.yaml
     testpath: ntfc/tests/sqlite

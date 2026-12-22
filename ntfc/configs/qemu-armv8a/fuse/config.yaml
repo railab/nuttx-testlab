@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config:
+  cwd: './external'
+  build_dir: './build/qemu-armv8a/fuse'
+
+product:
+  name: "qemu-armv8a-fuse"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      boot_timeout: 30
+      line_buffered: true
+      exec_path: 'python3'
+      exec_args: 'ntfc/tests/_virtiofs.py
+                 --share build/virtiofs/qemu-armv8a-fuse/a /tmp/tl-vfs-qemu-armv8a-fuse-a.sock
+                 --share build/virtiofs/qemu-armv8a-fuse/b /tmp/tl-vfs-qemu-armv8a-fuse-b.sock
+                 -- qemu-system-aarch64
+                 -cpu cortex-a53 -nographic -semihosting
+                 -machine virt,virtualization=on,gic-version=3,memory-backend=mem
+                 -m 128M -object memory-backend-memfd,id=mem,size=128M,share=on
+                 -net none -chardev stdio,id=con,mux=on
+                 -serial chardev:con -mon chardev=con,mode=readline
+                 -global virtio-mmio.force-legacy=false
+                 -chardev socket,id=vfsa,path=/tmp/tl-vfs-qemu-armv8a-fuse-a.sock
+                 -chardev socket,id=vfsb,path=/tmp/tl-vfs-qemu-armv8a-fuse-b.sock
+                 -device vhost-user-fs-device,chardev=vfsa,tag=tlfs
+                 -device vhost-user-fs-device,chardev=vfsb,tag=tlfs2
+                 -kernel $IMAGE_ELF'
+      defconfig: '../../boards/arm64/qemu/qemu-armv8a/configs/fuse'

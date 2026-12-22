@@ -81,6 +81,7 @@ RUN apt-get update \
         iproute2 \
         iputils-ping \
         unzip \
+        virtiofsd \
         kmod \
         libcoap3-bin \
         linuxptp \
