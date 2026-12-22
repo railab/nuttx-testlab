@@ -206,6 +206,7 @@ class DnsServer(_UdpServer):
         truncate: bool = False,
         silent: bool = False,
         tcp: bool = False,
+        delays: Optional[Mapping[str, float]] = None,
     ) -> None:
         """Bind the sockets.
 
@@ -219,12 +220,15 @@ class DnsServer(_UdpServer):
         :param silent: count the queries, never answer
         :param tcp: also serve TCP on the same address and port
          (RFC 1035 4.2.2)
+        :param delays: seconds to hold back the UDP answer of a name
         """
         super().__init__(addr, port)
         self.records = records
         self.ttl = ttl
         self.truncate = truncate
         self.silent = silent
+        self.delays = delays or {}
+        self._timers: List[threading.Timer] = []
         self.queries: List[Tuple[str, int, str]] = []
         self._tcp: Optional[socket.socket] = None
         self._tcp_thread = threading.Thread(target=self._tcp_loop, daemon=True)
@@ -258,6 +262,8 @@ class DnsServer(_UdpServer):
         :param tb: traceback, if any
         """
         super().__exit__(exc_type, exc, tb)
+        for timer in self._timers:
+            timer.cancel()
         if self._tcp is not None:
             self._tcp_thread.join(timeout=5)
             self._tcp.close()
@@ -344,8 +350,16 @@ class DnsServer(_UdpServer):
         :param peer: sender address
         """
         reply = self.response(data, "udp")
-        if reply is not None:
+        if reply is None:
+            return
+        delay = self.delays.get(self.queries[-1][0], 0)
+        if not delay:
             self.sock.sendto(reply, peer)
+            return
+        timer = threading.Timer(delay, self.sock.sendto, (reply, peer))
+        timer.daemon = True
+        timer.start()
+        self._timers.append(timer)
 
     @staticmethod
     def _tcp_read(conn: socket.socket, size: int) -> bytes:

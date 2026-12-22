@@ -1,0 +1,29 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_GAITL
+	tristate "gaitl: getaddrinfo_a() test tool"
+	default n
+	depends on NETDB_GETADDRINFO_A
+	---help---
+		Checks getaddrinfo_a(), gai_suspend(), gai_error() and
+		gai_cancel() against a DNS server and prints a PASS/FAIL
+		verdict line.
+
+if TESTLAB_GAITL
+
+config TESTLAB_GAITL_PROGNAME
+	string "Program name"
+	default "gaitl"
+
+config TESTLAB_GAITL_PRIORITY
+	int "gaitl task priority"
+	default 100
+
+config TESTLAB_GAITL_STACKSIZE
+	int "gaitl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif

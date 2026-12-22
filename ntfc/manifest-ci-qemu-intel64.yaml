@@ -143,3 +143,7 @@ sessions:
   - name: "qemu-intel64-pgrp-knsh"
     confpath: ntfc/configs/qemu-intel64/pgrp-knsh/config.yaml
     testpath: ntfc/tests/pgrp
+  - name: "qemu-intel64-gai"
+    confpath: ntfc/configs/qemu-intel64/gai/config.yaml
+    testpath: ntfc/tests/gai
+    resources: [tl-br0]

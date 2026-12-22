@@ -98,3 +98,7 @@ sessions:
   - name: "rv-virt-pgrp"
     confpath: ntfc/configs/rv-virt/pgrp/config.yaml
     testpath: ntfc/tests/pgrp
+  - name: "rv-virt-gai"
+    confpath: ntfc/configs/rv-virt/gai/config.yaml
+    testpath: ntfc/tests/gai
+    resources: [tl-br0]

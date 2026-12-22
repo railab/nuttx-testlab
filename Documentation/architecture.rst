@@ -73,6 +73,20 @@ includes ``$(APPDIR)/Directory.mk`` and ``apps/CMakeLists.txt`` calls
 ``Kconfig``, ``Makefile``, ``CMakeLists.txt`` and ``Make.defs``, matching
 upstream ``nuttx-apps`` layout.
 
+``apps/gaitl``
+~~~~~~~~~~~~~~
+
+``gaitl`` (``CONFIG_TESTLAB_GAITL``, ``depends on
+NETDB_GETADDRINFO_A``) checks ``getaddrinfo_a()`` and the ``gai_*()``
+functions; one case per run::
+
+   gaitl <case> [name address]...
+
+Verdict: ``gaitl: PASS <case>`` or ``gaitl: FAIL <reason>``. The names
+are served by the host DNS server of ``ntfc/tests/_host_services.py``
+(``delays`` holds back the answer of a name). The ``gai`` defconfigs
+have the DNS cache off and a 10 s DNS receive timeout.
+
 ``apps/nettl``
 ~~~~~~~~~~~~~~
 

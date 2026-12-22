@@ -85,3 +85,7 @@ sessions:
   - name: "sim-fuse"
     confpath: ntfc/configs/sim/fuse/config.yaml
     testpath: ntfc/tests/fuse
+  - name: "sim-gai"
+    confpath: ntfc/configs/sim/gai/config.yaml
+    testpath: ntfc/tests/gai
+    resources: [tl-br0]

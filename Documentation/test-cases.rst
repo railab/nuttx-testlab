@@ -1461,6 +1461,107 @@ Source: ``ntfc/tests/tcp/test_tcp_streams.py``. One node on bridge
        random writes of 1-4096 bytes while reading the echo: all bytes
        echoed intact within 20 s idle per socket; ``nettl: PASS``.
 
+``gai`` module
+--------------
+
+Source: ``ntfc/tests/gai/test_gai.py``. One node on bridge ``tl-br0``
+runs ``gaitl`` (``apps/gaitl``) against the host DNS server, which can
+hold back the answer of a name. Expectations cite the Linux manual page
+getaddrinfo_a(3) and, where it says nothing, glibc. Sessions:
+``sim-gai``, ``qemu-armv8a-gai``, ``qemu-intel64-gai``, ``rv-virt-gai``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_gai_wait``
+     - ``GAI_WAIT`` with a name, a NULL element and an unknown name: 0,
+       the name resolves with its service port and hints, the unknown one
+       is ``EAI_NONAME``.
+   * - ``test_gai_invalid_mode``
+     - Unknown mode: ``EAI_SYSTEM``.
+   * - ``test_gai_nowait_returns_at_once``
+     - ``GAI_NOWAIT`` returns within 1 s with ``EAI_INPROGRESS``;
+       ``gai_suspend()`` returns 0 when the answer arrives.
+   * - ``test_gai_suspend_timeout``
+     - 300 ms timeout before the answer: ``EAI_AGAIN``, the request
+       completes later.
+   * - ``test_gai_suspend_alldone``
+     - Only NULL elements or only completed requests: ``EAI_ALLDONE``.
+   * - ``test_gai_suspend_interrupted``
+     - A caught signal during ``gai_suspend()``: ``EAI_INTR``.
+   * - ``test_gai_signal_notification``
+     - ``SIGEV_SIGNAL``: one signal with ``sigev_value`` after both
+       requests are done.
+   * - ``test_gai_signal_si_code``
+     - The signal has ``si_code`` ``SI_ASYNCNL``.
+   * - ``test_gai_thread_notification``
+     - ``SIGEV_THREAD``: one call, on another thread, with
+       ``sigev_value``, after both requests are done.
+   * - ``test_gai_parallel``
+     - A fast name completes while the slow name before it is in
+       progress.
+   * - ``test_gai_cancel_completed``
+     - ``gai_cancel()`` of a completed request: ``EAI_ALLDONE``, the
+       result stays.
+   * - ``test_gai_cancel_signal``
+     - Cancel of a request in progress: ``EAI_CANCELED`` (or
+       ``EAI_NOTCANCELED``), the signal arrives, a second cancel is
+       ``EAI_ALLDONE``.
+   * - ``test_gai_cancel_thread``
+     - As above with ``SIGEV_THREAD``.
+   * - ``test_gai_cancel_one_of_list``
+     - Cancel of the second of two requests leaves the first to complete.
+   * - ``test_gai_cancel_null``
+     - ``gai_cancel(NULL)`` returns ``EAI_CANCELED``, ``EAI_NOTCANCELED``
+       or ``EAI_ALLDONE``.
+   * - ``test_gai_not_canceled_code``
+     - ``EAI_NOTCANCELED`` is defined.
+   * - ``test_gai_error_strings``
+     - ``gai_strerror()`` has a text for each of the new codes.
+   * - ``test_gai_cancel_no_leak``
+     - Six canceled look-ups, each followed by a good one: no heap growth
+       of half a worker stack, no lost descriptor.
+
+``gai`` address order
+---------------------
+
+Source: ``ntfc/tests/gai/test_gai_sort.py``. ``nettl -q`` prints the
+``getaddrinfo()`` result of a name with IPv4 and IPv6 records; each test
+sets the IPv6 addresses of the node with ``ifconfig``. Expectations cite
+RFC 6724. Sessions: as the ``gai`` module.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_sort_matching_label``
+     - ULA source: IPv4 before a global IPv6 address (rule 5).
+   * - ``test_sort_precedence_ula``
+     - IPv4 before a ULA (rule 6).
+   * - ``test_sort_precedence_global_ipv6``
+     - Global IPv6 source: global IPv6 before IPv4 (rule 6).
+   * - ``test_sort_matching_scope``
+     - Link-local IPv6 source only: IPv4 first (rule 2).
+   * - ``test_sort_unusable``
+     - No IPv6 address: IPv4 first (rule 1).
+   * - ``test_sort_smaller_scope``
+     - Link-local, then global IPv6, then IPv4 (rules 8 and 6).
+   * - ``test_sort_smaller_scope_ipv6_only``
+     - IPv6 addresses only: link-local first (rule 8).
+   * - ``test_sort_longest_prefix``
+     - The IPv6 address with the longer common prefix first (rule 9).
+   * - ``test_sort_prefix_up_to_source_prefix``
+     - Common prefix counted up to the source prefix: the lookup order
+       stays (RFC 6724 2.2, rule 10).
+   * - ``test_sort_keeps_order``
+     - Equal IPv4 addresses keep the lookup order, the ULA is last (rule
+       10).
+
 ``can`` module
 ---------------
 
