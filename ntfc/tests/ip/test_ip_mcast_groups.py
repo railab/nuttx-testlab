@@ -123,12 +123,6 @@ MODE_IS_EXCLUDE = 2
 CHANGE_TO_INCLUDE = 3
 CHANGE_TO_EXCLUDE = 4
 
-MLD_REPORT_BUG = (
-    "net/mld/mld_send.c:357: mld_send() reports a joined group in an "
-    "MLDv2 record MODE_IS_INCLUDE with no sources, which means not "
-    "listening (RFC 3810, 5.2.12)"
-)
-
 IPV6_MCAST_FILTER_BUG = (
     "net/devif/ipv6_input.c:390: ipv6_input() accepts every multicast "
     "destination and net/udp/udp_conn.c:550 udp_ipv6_active() gives it "
@@ -476,7 +470,7 @@ def _join_two(msock: McastSocket, ipv6: bool) -> Tuple[str, str]:
     return first, second
 
 
-@pytest.mark.parametrize("ipv6", _v6_bug(MLD_REPORT_BUG))
+@pytest.mark.parametrize("ipv6", FAMILIES)
 def test_mcast_groups_join_reports(
     ipv6: bool, cap: TapCapture, msock: McastSocket
 ) -> None:
