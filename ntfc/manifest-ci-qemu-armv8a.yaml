@@ -23,6 +23,10 @@ sessions:
     confpath: ntfc/configs/qemu-armv8a/netpoll/config.yaml
     testpath: ntfc/tests/ip/test_ip_netpoll.py
     resources: [tl-br0]
+  - name: "qemu-armv8a-cyphal"
+    confpath: ntfc/configs/qemu-armv8a/cyphal/config.yaml
+    testpath: ntfc/tests/cyphal
+    resources: [can0]
   - name: "qemu-armv8a-can-bus"
     confpath: ntfc/configs/qemu-armv8a/can-bus/config.yaml
     testpath: ntfc/tests/can

@@ -36,12 +36,21 @@ jobs:
       - name: checkpatch (NuttX C style)
         shell: bash
         run: |
-          files=$(git ls-files 'apps/*.c' 'apps/*.h' 'apps/*CMakeLists.txt')
+          # the libcanard APIs are CamelCase: check those apps for
+          # everything but that
+          camel='apps/cyphaltl/*.c apps/dronecantl/*.c'
+          files=$(git ls-files 'apps/*.c' 'apps/*.h' 'apps/*CMakeLists.txt' \
+            ":!apps/cyphaltl/*.c" ":!apps/dronecantl/*.c")
           if [ -z "$files" ]; then
             echo "no matching files, skipping checkpatch"
           else
             # shellcheck disable=SC2086
             external/nuttx/tools/checkpatch.sh -f $files
+          fi
+          # shellcheck disable=SC2086
+          if external/nuttx/tools/checkpatch.sh -f $(git ls-files $camel) |
+              grep "error:\|warning:" | grep -v "Mixed case identifier"; then
+            exit 1
           fi
 
       - name: Install shellcheck

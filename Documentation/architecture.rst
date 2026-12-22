@@ -475,6 +475,34 @@ PASS. It uses only POSIX calls, so it works on any file system::
 - Verdict: ``elftl: PASS|FAIL ...`` / ``elfsym: PASS|FAIL ...`` /
   ``elfproc: PASS|FAIL <mode> ...``.
 
+``apps/cyphaltl``
+-----------------
+
+``cyphaltl`` (``CONFIG_TESTLAB_CYPHALTL``, needs
+``CANUTILS_LIBOPENCYPHAL``), a Cyphal/CAN node with node-ID 42 on
+``can0``::
+
+   cyphaltl [-e] [-f] [-c count] [-s size]
+
+Without ``-e`` it publishes ``count`` messages of ``size`` pattern bytes
+on subject 1000. With ``-e`` it republishes on subject 1002 what it
+receives on subject 1001, until ``count`` transfers or 5 s without
+frames. ``-f`` uses CAN FD. Verdict: ``cyphaltl: PASS|FAIL tx=<n>`` or
+``rx=<n>``.
+
+``apps/dronecantl``
+-------------------
+
+``dronecantl`` (``CONFIG_TESTLAB_DRONECANTL``, needs
+``CANUTILS_LIBDRONECAN``), a DroneCAN node with node-ID 42 on
+``/dev/can0``::
+
+   dronecantl [-c count] [-t seconds]
+
+It publishes NodeStatus every second, answers GetNodeInfo and
+republishes KeyValue messages, for ``seconds`` or until ``count`` of
+them. Verdict: ``dronecantl: PASS|FAIL rx=<n>``.
+
 ``apps/tlstl``
 ~~~~~~~~~~~~~~
 

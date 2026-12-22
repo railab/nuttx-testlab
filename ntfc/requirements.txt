@@ -5,3 +5,5 @@ pyserial
 python-can==4.6.1
 canopen==2.4.1
 asyncua==3.0.0
+pycyphal[transport-can-socketcan]==1.27.1
+dronecan==1.0.27

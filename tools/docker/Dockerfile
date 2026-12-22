@@ -70,7 +70,10 @@ RUN apt-get update \
         dosfstools \
         flex \
         g++-14 \
+        g++-14-multilib \
         gcc-14 \
+        gcc-14-multilib \
+        gcc-multilib \
         genromfs \
         git \
         gperf \

@@ -1,0 +1,29 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_CYPHALTL
+	tristate "cyphaltl: Cyphal/CAN node test tool"
+	default n
+	depends on NET_CAN && CANUTILS_LIBOPENCYPHAL
+	---help---
+		Cyphal/CAN node on SocketCAN and libopencyphal (libcanard).  It
+		publishes pattern messages or republishes the received ones
+		on another subject, and prints a PASS/FAIL verdict line.
+
+if TESTLAB_CYPHALTL
+
+config TESTLAB_CYPHALTL_PROGNAME
+	string "Program name"
+	default "cyphaltl"
+
+config TESTLAB_CYPHALTL_PRIORITY
+	int "cyphaltl task priority"
+	default 100
+
+config TESTLAB_CYPHALTL_STACKSIZE
+	int "cyphaltl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif

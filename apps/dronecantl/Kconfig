@@ -1,0 +1,29 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_DRONECANTL
+	tristate "dronecantl: DroneCAN node test tool"
+	default n
+	depends on CAN && !NET_CAN && CANUTILS_LIBDRONECAN
+	---help---
+		DroneCAN node on the CAN character driver and libdronecan.  It
+		publishes NodeStatus, answers GetNodeInfo, republishes the
+		KeyValue messages and prints a PASS/FAIL verdict line.
+
+if TESTLAB_DRONECANTL
+
+config TESTLAB_DRONECANTL_PROGNAME
+	string "Program name"
+	default "dronecantl"
+
+config TESTLAB_DRONECANTL_PRIORITY
+	int "dronecantl task priority"
+	default 100
+
+config TESTLAB_DRONECANTL_STACKSIZE
+	int "dronecantl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif

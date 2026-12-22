@@ -47,6 +47,10 @@ sessions:
     confpath: ntfc/configs/qemu-intel64/netconsole-udp/config.yaml
     testpath: ntfc/tests/serial/test_netconsole.py
     resources: [tl-br0]
+  - name: "qemu-intel64-cyphal"
+    confpath: ntfc/configs/qemu-intel64/cyphal/config.yaml
+    testpath: ntfc/tests/cyphal
+    resources: [can0]
   - name: "qemu-intel64-can-bus"
     confpath: ntfc/configs/qemu-intel64/can-bus/config.yaml
     testpath: ntfc/tests/can

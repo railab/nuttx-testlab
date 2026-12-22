@@ -3571,6 +3571,62 @@ high-priority work queue threads).
        the node and A cannot reach B; after ``ifup`` and readdressing
        both work again.
 
+``cyphal`` module
+-----------------
+
+Source: ``ntfc/tests/cyphal/test_cyphal.py``. ``cyphaltl``
+(libopencyphal on SocketCAN) on the node; pycyphal and raw frames on
+the host, on the vcan bus ``can0`` (CTU CAN FD on QEMU). Raw frame
+expectations are quoted from the Cyphal Specification in the tests.
+Sessions: ``sim-cyphal``, ``qemu-armv8a-cyphal``,
+``qemu-intel64-cyphal``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_cyphal_publish``
+     - pycyphal receives 3 messages of the node in order, classic CAN and CAN FD, 1 to 1000 bytes.
+   * - ``test_cyphal_echo``
+     - The node receives 3 pycyphal messages and republishes them intact, 1 to 1000 bytes, frames 1 ms apart.
+   * - ``test_cyphal_can_id``
+     - CAN ID fields of a message: priority, flags, reserved bits, subject-ID, node-ID; 29-bit data frame.
+   * - ``test_cyphal_transfer_id_wrap``
+     - 40 single frame transfers: tail bytes count the transfer-ID modulo 32.
+   * - ``test_cyphal_multi_frame``
+     - Full MTU frames, start/end/toggle bits, payload, zero padding and big-endian CRC-16/CCITT-FALSE.
+   * - ``test_cyphal_discard``
+     - A transfer with a wrong CRC or reserved bit 23 or 7 set is dropped; the next one arrives.
+   * - ``test_cyphal_reserved_bits_ignored``
+     - A transfer with reserved bits 22 and 21 clear is received.
+   * - ``test_cyphal_duplicate``
+     - A repeated transfer is received once.
+
+``dronecan`` module
+-------------------
+
+Source: ``ntfc/tests/dronecan/test_dronecan.py``. ``dronecantl``
+(libdronecan on ``/dev/can0``) on the node; pydronecan on the host, on
+the vcan bus ``can0``. libdronecan needs a 32-bit target. Sessions:
+``sim-dronecan`` (32-bit sim).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_dronecan_node_status``
+     - NodeStatus at least every second: uptime and transfer-ID count up, healthy, operational, vendor code.
+   * - ``test_dronecan_get_node_info``
+     - 3 GetNodeInfo requests return name, versions, unique ID and status.
+   * - ``test_dronecan_key_value``
+     - KeyValue messages with 0 to 58 byte keys come back intact from the node.
+   * - ``test_dronecan_key_value_burst``
+     - 20 short KeyValue messages sent back to back all come back.
+
 ``opcua`` module
 ----------------
 
