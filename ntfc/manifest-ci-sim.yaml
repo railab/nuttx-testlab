@@ -48,6 +48,10 @@ sessions:
     confpath: ntfc/configs/sim/tls/config.yaml
     testpath: ntfc/tests/tls
     resources: [tl-br0]
+  - name: "sim-opcua"
+    confpath: ntfc/configs/sim/opcua/config.yaml
+    testpath: ntfc/tests/opcua
+    resources: [tl-br0]
   - name: "sim-sixlowpan"
     confpath: ntfc/configs/sim/sixlowpan/config.yaml
     testpath: ntfc/tests/sixlowpan

@@ -3571,6 +3571,50 @@ high-priority work queue threads).
        the node and A cannot reach B; after ``ifup`` and readdressing
        both work again.
 
+``opcua`` module
+----------------
+
+Source: ``ntfc/tests/opcua/test_opcua.py``. The S2OPC server
+(``apps/examples/s2opc``, ``CONFIG_EXAMPLES_S2OPC``) on node 0; asyncua
+and raw UACP messages on the host. Expected results are quoted from
+OPC 10000-4, -5 and -6 in the tests. Sessions: ``sim-opcua``,
+``qemu-armv8a-opcua``, ``rv-virt-opcua``, ``qemu-intel64-opcua``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_opcua_hello_ack``
+     - UACP Hello with 8192, 65535 and 1000000 byte buffers: the Acknowledge buffers are at least 8192 and not larger than asked.
+   * - ``test_opcua_uacp_error``
+     - Unknown MessageType or an EndpointUrl over 4096 bytes: Error with ``Bad_TcpMessageTypeInvalid`` / ``Bad_TcpEndpointUrlInvalid``, connection closed, the server still serves.
+   * - ``test_opcua_get_endpoints``
+     - One endpoint: SecurityMode None, anonymous users only.
+   * - ``test_opcua_username_rejected``
+     - A session with user name and password is refused (``Bad_IdentityTokenInvalid`` or ``Rejected``).
+   * - ``test_opcua_server_status``
+     - ServerState is Running; CurrentTime advances with real time.
+   * - ``test_opcua_write_read``
+     - Boolean, Byte, Int16, UInt32 and String (13 and 60000 bytes) values are read back after a write.
+   * - ``test_opcua_write_type_mismatch``
+     - Writing a String to an Int16 gives ``Bad_TypeMismatch`` and keeps the value.
+   * - ``test_opcua_read_errors``
+     - Unknown node: ``Bad_NodeIdUnknown``; Value of an Object: ``Bad_AttributeIdInvalid``.
+   * - ``test_opcua_browse_next``
+     - Browse with one reference per node, then BrowseNext, returns every reference once.
+   * - ``test_opcua_subscription``
+     - A data MonitoredItem reports the first value and 5 changes in order.
+   * - ``test_opcua_concurrent_sessions``
+     - 5 sessions are open at once, each reads 20 times.
+   * - ``test_opcua_client_abort``
+     - After 3 clients drop with a TCP RST the server serves a new session.
+   * - ``test_opcua_session_leak``
+     - Used heap grows under 8 KiB over 20 more sessions.
+   * - ``test_opcua_server_restart``
+     - Twice: SIGINT ends the server and a new one on the same port serves a session.
+
 ``tls`` module
 --------------
 

@@ -4,3 +4,4 @@ pymodbus==3.15.0
 pyserial
 python-can==4.6.1
 canopen==2.4.1
+asyncua==3.0.0
