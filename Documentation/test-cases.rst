@@ -1771,6 +1771,95 @@ Source: ``ntfc/tests/can/test_can_char.py``. ``canopt`` on
        the remote request.
 
 
+``cangw`` CAN gateway
+---------------------
+
+Source: ``ntfc/tests/cangw/test_cangw.py``. One node forwards between
+``can0`` and ``can1``, two separate host vcan buses; ``cangwtl`` sets the
+rules and the host sends and compares the frames. Expected behaviour is
+that of the Linux CAN gateway. Sessions: ``qemu-armv8a-can-gw``,
+``qemu-armv8a-can-gw-periodic`` (10 ms periodic drain of async rules),
+``qemu-intel64-can-gw``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_cangw_no_rule``
+     - Without a rule nothing crosses from ``can0`` to ``can1``.
+   * - ``test_cangw_forward``
+     - Variants ``sync`` and ``async`` rule: SFF, EFF and remote frames, DLC
+       0..8, arrive on ``can1`` once and unchanged.
+   * - ``test_cangw_burst_order``
+     - ``sync``/``async``: 300 frames arrive complete and in order.
+   * - ``test_cangw_reverse_direction``
+     - A ``can0`` to ``can1`` rule forwards nothing from ``can1``.
+   * - ``test_cangw_both_directions_no_loop``
+     - ``sync``/``async``: with a rule in each direction every frame crosses
+       exactly once.
+   * - ``test_cangw_filter``
+     - Exact SFF and EFF, masked, inverted and ``CAN_EFF_FLAG``-only filters
+       forward what the SocketCAN filter formula passes.
+   * - ``test_cangw_filter_id_mask_only``
+     - A mask of ID bits only also passes remote (and extended) frames with
+       those bits.
+   * - ``test_cangw_two_rules_two_copies``
+     - Two matching rules send two copies.
+   * - ``test_cangw_local_delivery``
+     - ``sync``/``async``: a socket on ``can0`` receives the frames that are
+       forwarded.
+   * - ``test_cangw_no_recv``
+     - ``NO_RECV``: forwarded, not received on ``can0``; unmatched frames are
+       received.
+   * - ``test_cangw_no_echo``
+     - Without ``ECHO`` a target socket on ``can1`` does not see forwarded
+       frames.
+   * - ``test_cangw_echo``
+     - With ``ECHO`` it does.
+   * - ``test_cangw_same_interface``
+     - ``IIF_TX_OK`` with source = destination sends the frame back on
+       ``can0``.
+   * - ``test_cangw_disable_enable``
+     - A ``DISABLED`` rule forwards nothing; ``NLM_F_REPLACE`` enables and
+       disables it.
+   * - ``test_cangw_delete``
+     - Deleting one rule keeps the other.
+   * - ``test_cangw_delete_first_match_only``
+     - A delete removes one of two identical rules.
+   * - ``test_cangw_delete_unfiltered_keeps_filtered``
+     - A delete without a filter leaves a filtered rule.
+   * - ``test_cangw_delete_missing_rule``
+     - Deleting a missing rule fails with ``EINVAL``.
+   * - ``test_cangw_flush``
+     - ``cangw -F`` request (both indices 0) removes all rules.
+   * - ``test_cangw_add_bad_interface``
+     - Unknown or missing interface: ``ENODEV``.
+   * - ``test_cangw_add_not_can``
+     - Loopback as source or destination: ``ENODEV``.
+   * - ``test_cangw_add_same_interface_refused``
+     - Source = destination without ``IIF_TX_OK``: ``EINVAL``.
+   * - ``test_cangw_add_bad_type``
+     - Unknown gateway type: ``EINVAL``.
+   * - ``test_cangw_destination_down``
+     - With ``can1`` down frames are dropped; after ``ifup`` no stale frame
+       appears and new ones are forwarded.
+   * - ``test_cangw_list``
+     - ``RTM_GETROUTE`` lists the rule with its filter and ``CGW_HANDLED``
+       count.
+   * - ``test_cangw_modify_data``
+     - ``CGW_MOD_SET`` replaces the data of the forwarded frame.
+   * - ``test_cangw_fd_rule``
+     - ``sync``/``async``: a ``CAN_FD`` rule forwards CAN FD frames with
+       length and BRS unchanged.
+   * - ``test_cangw_frame_type_strict``
+     - Without ``CAN_FD`` only classic frames are forwarded, with it only CAN
+       FD frames.
+   * - ``test_cangw_tx_fd``
+     - ``TX_FD`` (variant ``brs``: with ``TX_BRS``): a classic frame leaves
+       as a CAN FD frame.
+
 ``can`` ISO-TP
 --------------
 

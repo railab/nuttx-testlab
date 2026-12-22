@@ -1,0 +1,29 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_CANGWTL
+	tristate "cangwtl: CAN gateway rule tool"
+	default n
+	depends on NET_CANFORWARD && NET_NETLINK && NETLINK_ROUTE
+	---help---
+		Adds, changes, removes and lists CAN gateway rules over
+		NETLINK_ROUTE, like the cangw tool of can-utils, and prints a
+		single PASS/FAIL verdict line.
+
+if TESTLAB_CANGWTL
+
+config TESTLAB_CANGWTL_PROGNAME
+	string "Program name"
+	default "cangwtl"
+
+config TESTLAB_CANGWTL_PRIORITY
+	int "cangwtl task priority"
+	default 100
+
+config TESTLAB_CANGWTL_STACKSIZE
+	int "cangwtl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif

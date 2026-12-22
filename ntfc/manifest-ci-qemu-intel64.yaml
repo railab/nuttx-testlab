@@ -155,3 +155,7 @@ sessions:
     confpath: ntfc/configs/qemu-intel64/gai/config.yaml
     testpath: ntfc/tests/gai
     resources: [tl-br0]
+  - name: "qemu-intel64-can-gw"
+    confpath: ntfc/configs/qemu-intel64/can-gw/config.yaml
+    testpath: ntfc/tests/cangw
+    resources: [can0]

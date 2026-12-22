@@ -403,6 +403,20 @@ with ``/`` in place of the ifname, e.g. ``cantl -s /dev/can0 ...``.
 - Checks that need host traffic print ``canopt: ready`` first.
 - Verdict: ``canopt: PASS|FAIL <check> ...``; exit 0 on PASS.
 
+``apps/cangwtl``
+~~~~~~~~~~~~~~~~
+
+``cangwtl`` (``CONFIG_TESTLAB_CANGWTL``, needs ``NET_CANFORWARD`` and
+``NETLINK_ROUTE``)::
+
+   cangwtl add|del|replace [-s if] [-d if] [-F flags]
+           [-f id:mask|id~mask] [-g gwtype] [-m hexdata]
+   cangwtl flush|list
+
+Sends the CAN gateway requests of the Linux ``cangw`` tool over netlink
+(``-s``/``-d`` take a name or an index). Verdict: ``cangwtl: PASS <cmd>
+n=<n>`` or ``cangwtl: FAIL <cmd> errno=<n>``.
+
 ``apps/conode``
 ~~~~~~~~~~~~~~~
 
@@ -1139,6 +1153,16 @@ The ``qemu-intel64`` CAN and ip-pair nodes run
 NuttX reads the TSC frequency from CPUID ``0x40000010`` instead of
 assuming one, so its clock keeps real time (CANopen heartbeat and SYNC
 periods, ARP request intervals).
+
+Host CAN gateway buses (can-gw)
+-------------------------------
+
+``testenv/can-gw.sh {start|stop|status}`` creates host vcan ``can1``, a
+second bus beside ``can0``. The single node of
+``boards/{arm64/qemu/qemu-armv8a,x86_64/qemu/qemu-intel64}/configs/can-gw``
+(``NET_CANFORWARD_ASYNC``, CAN FD) joins both with the two channels of
+``ctucan_pci``; ``can-gw-periodic`` (``qemu-armv8a``) sets
+``NET_CANFORWARD_WORK_PERIOD_MS=10``.
 
 Host serial line (modbus-rtu)
 -----------------------------

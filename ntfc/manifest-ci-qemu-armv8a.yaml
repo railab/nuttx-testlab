@@ -142,3 +142,11 @@ sessions:
     confpath: ntfc/configs/qemu-armv8a/gai/config.yaml
     testpath: ntfc/tests/gai
     resources: [tl-br0]
+  - name: "qemu-armv8a-can-gw"
+    confpath: ntfc/configs/qemu-armv8a/can-gw/config.yaml
+    testpath: ntfc/tests/cangw
+    resources: [can0]
+  - name: "qemu-armv8a-can-gw-periodic"
+    confpath: ntfc/configs/qemu-armv8a/can-gw-periodic/config.yaml
+    testpath: ntfc/tests/cangw
+    resources: [can0]

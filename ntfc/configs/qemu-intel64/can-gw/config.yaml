@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config:
+  cwd: './external'
+  build_dir: './build/qemu-intel64/can-gw'
+
+product0:
+  name: "intel64-gw"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      line_buffered: true
+      boot_timeout: 30
+      exec_path: 'qemu-system-x86_64'
+      exec_args: '-m 2G -smp 4 -cpu host,+invtsc,vmware-cpuid-freq=on -enable-kvm -nographic
+                  -serial mon:stdio
+                  -object can-bus,id=canbus0
+                  -object can-host-socketcan,id=canhost0,if=can0,canbus=canbus0
+                  -object can-bus,id=canbus1
+                  -object can-host-socketcan,id=canhost1,if=can1,canbus=canbus1
+                  -device ctucan_pci,canbus0=canbus0,canbus1=canbus1'
+      defconfig: '../../boards/x86_64/qemu/qemu-intel64/configs/can-gw'
