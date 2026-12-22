@@ -2306,6 +2306,67 @@ host. Sessions ``qemu-armv8a-vsock``, ``rv-virt-vsock`` and
      - Node server with ``SO_REUSEADDR`` (``nettl -V -s -A``) listens
        and echoes 4 KiB from the host.
 
+``vhost`` module
+----------------
+
+Source: ``ntfc/tests/vhost/test_vhost_*.py``. Sessions
+``qemu-armv8a-vhost-i2c`` and ``qemu-armv8a-vhost-spi``: node 1 exports
+its I2C or SPI bus as a virtio device over shared memory, node 0 drives
+it with the virtio driver. The exported bus is the emulated device of
+``_vhost_user.py``. ``i2ctl``/``spitl`` run on node 0.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_vhost_i2c_registered``
+     - Node 0 has ``/dev/i2c0``.
+   * - ``test_vhost_i2c_write``
+     - 1, 4 and 63 bytes: one bus request with the address and data;
+       the EEPROM holds them.
+   * - ``test_vhost_i2c_write_read``
+     - Node 0 reads 1, 3 and 64 EEPROM bytes; the bus sees the write,
+       then the read.
+   * - ``test_vhost_i2c_zero_length``
+     - One request of out and in header only.
+   * - ``test_vhost_i2c_ten_bit_address``
+     - Both requests carry the 10-bit ``addr`` encoding; the data is
+       read back.
+   * - ``test_vhost_i2c_error``
+     - Write, read, write-read and zero-length to an address without a
+       device fail on node 0; the next transfer passes.
+   * - ``test_vhost_i2c_many_requests``
+     - 36 requests through the 8-entry queue; every byte written is
+       read back.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_vhost_spi_registered``
+     - Node 0 has ``/dev/spi0``.
+   * - ``test_vhost_spi_full_duplex``
+     - 1, 5 and 64 bytes: sent bytes reach the bus and are read back.
+   * - ``test_vhost_spi_half_duplex``
+     - A write sends without receiving, a read the reverse.
+   * - ``test_vhost_spi_mode``
+     - Modes 0-3: chip select 1, 16-bit words, 2 MHz and CPHA/CPOL
+       reach the bus.
+   * - ``test_vhost_spi_two_transfers``
+     - Both transfers reach the bus in order, ``cs_change`` 1 on the
+       first.
+   * - ``test_vhost_spi_transfer_error``
+     - A transfer the bus fails with ``TRANS_ERR`` fails on node 0;
+       the next passes.
+   * - ``test_vhost_spi_bad_chip_select``
+     - Chip select 3 of 2 fails and nothing is sent.
+   * - ``test_vhost_spi_bad_word_size``
+     - 12-bit words on an 8/16-bit bus fail and nothing is sent.
+
 ``rpmsg`` module
 ----------------
 

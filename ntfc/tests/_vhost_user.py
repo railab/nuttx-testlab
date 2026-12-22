@@ -605,6 +605,18 @@ class SpiDevice(Device):
         """
         super().__init__()
         self.cs_max = cs_max
+        self.fail = 0
+
+    def control(self, msg: Dict[str, Any]) -> Any:
+        """Make the next transfer fail.
+
+        :param msg: ``{"op": "fail", "result": r}``
+        :return: None
+        """
+        if msg["op"] == "fail":
+            self.fail = msg["result"]
+            return None
+        return super().control(msg)
 
     def config(self) -> bytes:
         """Return ``struct virtio_spi_config``.
@@ -648,6 +660,10 @@ class SpiDevice(Device):
             writable=len(chain.writable),
         )
         self.log.append(head)
+        if self.fail:
+            result, self.fail = self.fail, 0
+            vq.push(chain, bytes(rxlen) + bytes([result]))
+            return
         if head["cs"] >= self.cs_max:
             vq.push(chain, bytes(rxlen) + b"\x02")  # VIRTIO_SPI_PARAM_ERR
             return
@@ -1046,11 +1062,15 @@ def main() -> int:
 class VhostCtl:
     """Test-side client of the back-end control socket."""
 
-    def __init__(self) -> None:
-        """Connect to the ``--ctl`` socket of the product's wrapper."""
+    def __init__(self, node: int = 0) -> None:
+        """Connect to the ``--ctl`` socket of a product's wrapper.
+
+        :param node: product index
+        """
         import pytest  # the wrapper runs without pytest
 
-        args = str(pytest.product.core(0).conf.exec_args)
+        product = pytest.products[node] if node else pytest.product
+        args = str(product.core(0).conf.exec_args)
         found = re.search(r"--ctl\s+(\S+)", args)
         assert found, f"no --ctl in {args!r}"
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)

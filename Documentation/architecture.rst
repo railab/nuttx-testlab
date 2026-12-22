@@ -924,6 +924,8 @@ targets also have ``<target>-router``
 (``ntfc/tests/tls``, ``resources: [tl-br0]``), see `TLS (tls)`_.
 ``qemu-armv8a`` also has ``qemu-armv8a-rpmsg`` (``ntfc/tests/rpmsg``),
 see `RPMSG pair (rpmsg)`_.
+It also has ``qemu-armv8a-vhost-i2c`` and ``qemu-armv8a-vhost-spi``
+(``ntfc/tests/vhost``), see `vhost pair (vhost-i2c, vhost-spi)`_.
 ``qemu-armv8a``, ``rv-virt`` and ``qemu-intel64`` also have
 ``<target>-ip-autoconf`` (``ntfc/tests/ip/test_ip_autoconf.py``,
 ``resources: [tl-br0]``): node0 of ``ip-pair`` alone, defconfig
@@ -1363,6 +1365,17 @@ the pair, and NTFC boots every node twice per session (once to probe
 it). Node 0 therefore runs ``sh -c 'rm -f <file>; exec
 qemu-system-aarch64 -kernel $IMAGE_ELF ...'``: each boot starts from a
 new, zeroed file, and node 1, started after node 0, maps that one.
+
+vhost pair (vhost-i2c, vhost-spi)
+---------------------------------
+
+Two ``qemu-armv8a`` nodes on ivshmem and rptun, booted as the RPMSG
+pair. Node 1 (defconfig ``vhost-<bus>-node1``, ``"0:server:s"``) is the
+virtio device: ``DRIVERS_VHOST_I2C``/``SPI`` forwards to its
+``/dev/i2c0``/``spi0``, itself a ``vhost-user`` device emulated by
+``_vhost_user.py`` as in the `vhost-user devices (i2c, gpio, spi,
+rpmb)`_ sessions. Node 0 (``vhost-<bus>-node0``, ``"0:proxy:m"``) has no
+bus of its own and runs ``DRIVERS_VIRTIO_I2C``/``SPI`` and the tool.
 
 vhost-user devices (i2c, gpio, spi, rpmb)
 -----------------------------------------

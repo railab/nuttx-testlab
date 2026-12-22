@@ -79,6 +79,12 @@ sessions:
   - name: "qemu-armv8a-rpmsg"
     confpath: ntfc/configs/qemu-armv8a/rpmsg/config.yaml
     testpath: ntfc/tests/rpmsg
+  - name: "qemu-armv8a-vhost-i2c"
+    confpath: ntfc/configs/qemu-armv8a/vhost-i2c/config.yaml
+    testpath: ntfc/tests/vhost
+  - name: "qemu-armv8a-vhost-spi"
+    confpath: ntfc/configs/qemu-armv8a/vhost-spi/config.yaml
+    testpath: ntfc/tests/vhost
   - name: "qemu-armv8a-virtio-snd"
     confpath: ntfc/configs/qemu-armv8a/virtio-snd/config.yaml
     testpath: ntfc/tests/sound

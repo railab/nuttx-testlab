@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# Node 1 exports its /dev/i2c0 (a vhost-user device) as a virtio device
+# to node 0 over rptun on ivshmem. Node 0 boots first and starts from a
+# new, zeroed file each time, as in the rpmsg session.
+
+config:
+  cwd: './external'
+  build_dir: './build/qemu-armv8a/vhost-i2c'
+
+product0:
+  name: "armv8a-vhost-i2c-node0"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      boot_timeout: 30
+      line_buffered: true
+      exec_path: 'sh'
+      exec_args: "-c 'rm -f /dev/shm/tl-vhost-i2c-armv8a;
+                  exec qemu-system-aarch64 -kernel $IMAGE_ELF
+                  -cpu cortex-a53 -nographic
+                  -machine virt,virtualization=on,gic-version=3
+                  -net none -chardev stdio,id=con,mux=on
+                  -serial chardev:con -mon chardev=con,mode=readline
+                  -device ivshmem-plain,memdev=tlshm,addr=0xb
+                  -object memory-backend-file,id=tlshm,share=yes,size=4M,mem-path=/dev/shm/tl-vhost-i2c-armv8a'"
+      defconfig: '../../boards/arm64/qemu/qemu-armv8a/configs/vhost-i2c-node0'
+
+product1:
+  name: "armv8a-vhost-i2c-node1"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      boot_timeout: 30
+      line_buffered: true
+      exec_path: 'python3'
+      exec_args: 'ntfc/tests/_vhost_user.py --device i2c
+                 --socket /tmp/tl-vhost-i2c.sock --ctl /tmp/tl-vhost-i2c.ctl
+                 -- qemu-system-aarch64
+                 -cpu cortex-a53 -nographic
+                 -machine virt,virtualization=on,gic-version=3,memory-backend=mem
+                 -m 128M -object memory-backend-memfd,id=mem,size=128M,share=on
+                 -net none -chardev stdio,id=con,mux=on
+                 -serial chardev:con -mon chardev=con,mode=readline
+                 -global virtio-mmio.force-legacy=false
+                 -chardev socket,id=vu,path=/tmp/tl-vhost-i2c.sock
+                 -device vhost-user-i2c-device,chardev=vu
+                 -device ivshmem-plain,memdev=tlshm,addr=0xb
+                 -object memory-backend-file,id=tlshm,share=yes,size=4M,mem-path=/dev/shm/tl-vhost-i2c-armv8a
+                 -kernel $IMAGE_ELF'
+      defconfig: '../../boards/arm64/qemu/qemu-armv8a/configs/vhost-i2c-node1'
