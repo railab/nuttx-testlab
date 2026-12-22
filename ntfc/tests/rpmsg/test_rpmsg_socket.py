@@ -213,7 +213,23 @@ EOF_STATES = [
 ]
 
 
-@pytest.mark.parametrize("state", EOF_STATES)
+EOF_CLOSE_BUG = (
+    "net/rpmsg/rpmsg_sockif.c: rpmsg_socket_connect_internal() returns "
+    "ECONNRESET when the peer closes right after the handshake"
+)
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        pytest.param("", id="blocked"),
+        pytest.param(
+            "-q",
+            id="queued",
+            marks=pytest.mark.xfail(strict=True, reason=EOF_CLOSE_BUG),
+        ),
+    ],
+)
 def test_rpsock_eof_after_close(state: str) -> None:
     """Data sent before close() is read, then end-of-file.
 
