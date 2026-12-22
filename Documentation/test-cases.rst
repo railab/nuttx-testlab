@@ -1030,6 +1030,22 @@ Paho MQTT C: ``mqtt_pub``, ``mqtt_sub``; MQTT-C: ``mqttc_pub``,
    * - ``test_mqtt_node_to_node``
      - node0 ``mqtt_pub`` messages at QoS 0, 1 and 2 are printed by
        node1 ``mqtt_sub``.
+   * - ``test_mqtt_v5_pub``
+     - ``mqtt_pub -V 5`` at QoS 0, 1 and 2: the broker accepts an MQTT 5
+       client and a host subscriber receives the payload.
+   * - ``test_mqtt_v5_user_property``
+     - A ``--user-property`` pair reaches an MQTT 5 subscriber unaltered.
+   * - ``test_mqtt_v5_message_expiry``
+     - A retained message with ``--message-expiry 5`` is delivered before
+       the interval ends and not after it.
+   * - ``test_mqtt_pub_clear_retained``
+     - ``mqtt_pub -r -n`` removes the retained message of a topic.
+   * - ``test_mqtt_pub_will_discarded``
+     - The ``--will-*`` options put a will in CONNECT; after DISCONNECT
+       it is not published.
+   * - ``test_mqtt_pub_password``
+     - ``mqtt_pub -u -P`` publishes with the right password and is
+       refused with a wrong one.
    * - ``test_mqttc_pub``
      - ``mqttc_pub -n 2`` at QoS 0 and 1: a host subscriber receives
        both messages at that QoS.

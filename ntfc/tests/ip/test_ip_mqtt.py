@@ -222,7 +222,12 @@ def _wait_exit(node: int, pid: int, timeout: float = 15) -> bool:
 
 
 def _paho_pub(
-    node: int, topic: str, msg: str, qos: int, retain: bool = False
+    node: int,
+    topic: str,
+    msg: str,
+    qos: int,
+    retain: bool = False,
+    extra: str = "",
 ) -> str:
     """Publish one message with ``mqtt_pub`` on a node.
 
@@ -234,9 +239,12 @@ def _paho_pub(
     :param msg: payload (no spaces)
     :param qos: QoS level
     :param retain: set the retain flag
+    :param extra: further ``mqtt_pub`` options
     :return: command output
     """
     flags = " -r" if retain else ""
+    if extra:
+        flags += f" {extra}"
     pid, out = _start_bg(
         node,
         f"mqtt_pub -h {HOST_IP} -i n{node}p -t {topic} -q {qos}{flags} "
@@ -399,6 +407,179 @@ def test_mqtt_node_to_node(broker: MosquittoBroker) -> None:
     finally:
         stopped = _paho_sub_stop(broker, 1, pid)
     assert stopped
+
+
+def _host_sub_v5(topic: str) -> subprocess.CompletedProcess:
+    """Read one message of a topic with an MQTT 5 host subscriber.
+
+    :param topic: topic filter
+    :return: finished ``mosquitto_sub``, output ``<payload> <properties>``
+    """
+    return subprocess.run(  # noqa: S603
+        [  # noqa: S607
+            "mosquitto_sub",
+            *("-h", HOST_IP, "-i", HOST_SUB, "-t", topic, "-V", "mqttv5"),
+            *("-C", "1", "-W", "3", "-F", "%p %P"),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=TIMEOUT,
+    )
+
+
+@pytest.mark.cmd_check("mqtt_pub_main")
+@pytest.mark.parametrize("qos", [0, 1, 2])
+def test_mqtt_v5_pub(broker: MosquittoBroker, qos: int) -> None:
+    """``mqtt_pub -V 5`` connects with MQTT 5 and delivers one message.
+
+    MQTT 5.0 3.1.2.2: "The value of the Protocol Version field for
+    version 5.0 of the protocol is 5 (0x05)."  The broker logs it as
+    ``p5``.
+
+    :param broker: broker fixture
+    :param qos: QoS level
+    """
+    topic, msg = f"tl/v5q{qos}", f"paho-v5-qos{qos}"
+    with HostSub(broker, topic, 1) as sub:
+        mark = broker.mark()
+        _paho_pub(0, topic, msg, qos, extra="-V 5")
+        assert sub.messages() == [f"{qos} 0 {msg}"]
+    assert broker.wait(r"as n0p \(p5, ", mark), broker.text(mark)
+
+
+@pytest.mark.cmd_check("mqtt_pub_main")
+def test_mqtt_v5_user_property(broker: MosquittoBroker) -> None:
+    """A user property of ``mqtt_pub`` reaches the subscriber unaltered.
+
+    MQTT 5.0: "The Server MUST send all User Properties unaltered in a
+    PUBLISH packet when forwarding the Application Message to a Client
+    [MQTT-3.3.2-17]."
+
+    :param broker: broker fixture
+    """
+    topic = "tl/v5prop"
+    _paho_pub(
+        0,
+        topic,
+        "with-prop",
+        1,
+        retain=True,
+        extra="-V 5 --user-property tl-name tl-value",
+    )
+    try:
+        ret = _host_sub_v5(topic)
+        assert ret.stdout.split() == ["with-prop", "tl-name:tl-value"]
+    finally:
+        _host_pub(topic, "", 1, retain=True)
+
+
+@pytest.mark.cmd_check("mqtt_pub_main")
+def test_mqtt_v5_message_expiry(broker: MosquittoBroker) -> None:
+    """A message published with ``--message-expiry`` expires.
+
+    MQTT 5.0: "If the Message Expiry Interval has passed and the Server
+    has not managed to start onward delivery to a matching subscriber,
+    then it MUST delete the copy of the message for that subscriber
+    [MQTT-3.3.2-5]."  A retained message read before the interval ends
+    is delivered, one read after it is not.
+
+    :param broker: broker fixture
+    """
+    topic = "tl/v5exp"
+    _paho_pub(
+        0,
+        topic,
+        "expires",
+        1,
+        retain=True,
+        extra="-V 5 --message-expiry 5",
+    )
+    try:
+        assert _host_sub_v5(topic).stdout.split() == ["expires"]
+        time.sleep(6)
+        assert _host_sub_v5(topic).stdout == ""
+    finally:
+        _host_pub(topic, "", 1, retain=True)
+
+
+@pytest.mark.cmd_check("mqtt_pub_main")
+def test_mqtt_pub_clear_retained(broker: MosquittoBroker) -> None:
+    """``mqtt_pub -r -n`` removes the retained message of a topic.
+
+    MQTT 3.1.1: "A zero byte retained message MUST NOT be stored as a
+    retained message on the Server [MQTT-3.3.1-11]."
+
+    :param broker: broker fixture
+    """
+    topic = "tl/clear"
+    _host_pub(topic, "stale", 1, retain=True)
+    assert _host_sub_v5(topic).stdout.split() == ["stale"]
+    pid, out = _start_bg(
+        0,
+        f"mqtt_pub -h {HOST_IP} -i n0p -t {topic} -q 1 -v -r -n",
+        r"Publish succeeded|failed",
+    )
+    assert _wait_exit(0, pid), "mqtt_pub did not exit"
+    assert "Publish succeeded" in out, out
+    assert _host_sub_v5(topic).stdout == ""
+
+
+@pytest.mark.cmd_check("mqtt_pub_main")
+def test_mqtt_pub_will_discarded(broker: MosquittoBroker) -> None:
+    """The will of ``mqtt_pub`` is sent in CONNECT and then discarded.
+
+    MQTT 3.1.1: on DISCONNECT the Server "MUST discard any Will Message
+    associated with the current connection without publishing it"
+    [MQTT-3.14.4-3].
+
+    :param broker: broker fixture
+    """
+    topic, will = "tl/willdata", "tl/will"
+    options = f"--will-topic {will} --will-payload gone --will-qos 1"
+    mark = broker.mark()
+    with HostSub(broker, "tl/will/#", 1) as sub:
+        _paho_pub(0, topic, "data", 1, extra=options)
+        found = broker.wait(r"Will message specified \(4 bytes\)", mark)
+        assert found, broker.text(mark)
+        assert broker.wait(r"Received DISCONNECT from n0p$", mark)
+        _host_pub(will, "end", 1)
+        assert sub.messages() == ["1 0 end"]
+
+
+@pytest.mark.cmd_check("mqtt_pub_main")
+@pytest.mark.usefixtures("reboot_after_failure")
+@pytest.mark.parametrize("password", ["tl-secret", "wrong"])
+def test_mqtt_pub_password(password: str) -> None:
+    """``mqtt_pub -u -P`` authenticates to a broker that requires it.
+
+    MQTT 3.1.1 3.2.2.3: return code "0x00 Connection Accepted"; a
+    refused client gets "0x04 Connection Refused, bad user name or
+    password" or "0x05 Connection Refused, not authorized".
+
+    :param password: password given to ``mqtt_pub``
+    """
+    good = password == "tl-secret"
+    with MosquittoBroker(HOST_IP, 1884, ("tl-user", "tl-secret")) as broker:
+        mark = broker.mark()
+        pid, out = _start_bg(
+            0,
+            f"mqtt_pub -h {HOST_IP} -p 1884 -i n0p -t tl/auth -q 1 -v "
+            f"-u tl-user -P {password} -m x",
+            r"Publish succeeded|Connect failed",
+        )
+        if not good:
+            _core(0).sendCommand(f"kill -2 {pid}", timeout=10)
+
+        assert _wait_exit(0, pid), "mqtt_pub did not exit"
+        assert ("Publish succeeded" in out) == good, out
+        published = broker.wait(r"Received PUBLISH from n0p ", mark, 2)
+        assert bool(published) == good, broker.text(mark)
+
+    # A refused mqtt_pub stopped with SIGINT leaves its stop flag set in
+    # the flat build, and the next mqtt_pub of the node does not publish.
+    if not good:
+        assert pytest.products[0].reboot(), "reboot failed"
 
 
 @pytest.mark.dep_config("CONFIG_EXAMPLES_MQTTC")

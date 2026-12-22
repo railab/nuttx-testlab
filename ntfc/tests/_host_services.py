@@ -863,19 +863,35 @@ class MosquittoBroker(_LoggedProcess):
     flags, e.g. ``Received PUBLISH from c (d0, q1, r0, m1, 't', ...``.
     """
 
-    def __init__(self, addr: str, port: int = 1883) -> None:
+    def __init__(
+        self,
+        addr: str,
+        port: int = 1883,
+        user: Optional[Tuple[str, str]] = None,
+    ) -> None:
         """Write the broker configuration.
 
         :param addr: host address to listen on
         :param port: TCP port
+        :param user: the only user name and password accepted; anonymous
+            clients are accepted when None
         """
         super().__init__("tl-mqtt-", "mosquitto.log")
         self.addr = addr
         self.port = port
         self._conf = Path(self._dir.name) / "mosquitto.conf"
+        auth = "allow_anonymous true\n"
+        if user:
+            passwd = Path(self._dir.name) / "passwd"
+            subprocess.run(  # noqa: S603
+                ["mosquitto_passwd", "-b", "-c", str(passwd), *user],  # noqa
+                check=True,
+            )
+            auth = f"allow_anonymous false\npassword_file {passwd}\n"
+
         self._conf.write_text(
             f"listener {port} {addr}\n"
-            "allow_anonymous true\n"
+            f"{auth}"
             "persistence false\n"
             "user root\n"
             f"log_dest file {self.log}\n"
