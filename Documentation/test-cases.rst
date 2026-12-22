@@ -3966,6 +3966,114 @@ high-priority work queue threads).
        the node and A cannot reach B; after ``ifup`` and readdressing
        both work again.
 
+
+``mrouter`` module
+------------------
+
+Sources: ``ntfc/tests/mrouter/test_mrouter_*.py``, helpers
+``ntfc/tests/_mroute_common.py``. Multicast forwarding configured by
+``routetl mrd`` with the ``MRT_*`` options, and a second IPv4 subnet on
+the B side interface (see :doc:`architecture`).
+
+Sessions: ``qemu-armv8a-mrouter``, ``rv-virt-mrouter``,
+``qemu-intel64-mrouter``.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Test
+     - PASS criterion
+   * - ``test_mrouter_no_daemon``
+     - No routing application: a group datagram from A does not reach
+       B.
+   * - ``test_mrouter_forward``
+     - IPv4 and IPv6, A to B and B to A: a group with a ``(*,G)`` entry
+       arrives intact, with its source, TTL 8 as 7.
+   * - ``test_mrouter_other_group``
+     - IPv4 and IPv6: a group without an entry is not forwarded.
+   * - ``test_mrouter_wrong_parent``
+     - A datagram from a vif that is not the parent of the entry is
+       dropped.
+   * - ``test_mrouter_oif_list``
+     - An entry that lists only the parent forwards nothing.
+   * - ``test_mrouter_ttl_threshold``
+     - Threshold 4 on B: TTL 5 is forwarded, TTL 4 is not.
+   * - ``test_mrouter_ttl_expired``
+     - TTL 1 is not forwarded and gets no ICMP error.
+   * - ``test_mrouter_link_local``
+     - ``224.0.0.1`` and ``224.0.0.251`` with an entry stay on their
+       link.
+   * - ``test_mrouter_large``
+     - Datagrams of 1472 and 4000 bytes (fragmented) arrive intact.
+   * - ``test_mrouter_remove``
+     - Forwarding stops after ``MRT_DEL_MFC``, ``MRT_DEL_VIF``,
+       ``MRT_FLUSH`` (entries, vifs), ``MRT_DONE``, closing the socket,
+       and exit of the application.
+   * - ``test_mrouter_dup``
+     - After ``dup()`` and closing the original, the duplicate is still
+       the router.
+   * - ``test_mrouter_link_down``
+     - ``ifdown`` of the egress stops forwarding; after ``ifup`` it
+       resumes without new configuration.
+   * - ``test_mrouter_errno``
+     - IPv4 and IPv6: second ``MRT_INIT``, UDP socket, ``MRT_DONE``
+       without ownership, vif in use or out of range, unknown interface
+       index, missing vif or entry, parent out of range fail with the
+       errno of Linux.
+   * - ``test_mrouter_version``
+     - IPv4 and IPv6: ``MRT_VERSION`` reads ``0x0305``.
+   * - ``test_mrouter_reinit``
+     - IPv4 and IPv6: another socket can become router after
+       ``MRT_DONE`` or a close.
+   * - ``test_mrouter_igmp_report``
+     - The router socket receives the IGMP report of host B for a group
+       the node did not join.
+   * - ``test_mrouter_limited_broadcast``
+     - A datagram to ``255.255.255.255`` from A does not reach B (RFC
+       1812 5.3.5.1).
+   * - ``test_mrouter_martian_source``
+     - Multicast, limited and directed broadcast source: a group
+       datagram is not forwarded (RFC 1122 3.2.1.3).
+   * - ``test_mrouter_martian_unicast``
+     - The same sources on a unicast datagram to B: not forwarded.
+   * - ``test_mrouter_alias_listed``
+     - ``ifconfig`` shows the primary and the alias address.
+   * - ``test_mrouter_alias_ifaddr``
+     - ``SIOCGIFADDR`` of the alias and of the interface return their
+       addresses.
+   * - ``test_mrouter_alias_ifaddr_missing``
+     - ``SIOCGIFADDR`` of an unused alias fails ``EADDRNOTAVAIL``.
+   * - ``test_mrouter_alias_ping``
+     - B pings both addresses; replies come from the pinged address.
+   * - ``test_mrouter_alias_ping_other_interface``
+     - A pings the B side address and the alias of the node.
+   * - ``test_mrouter_alias_forward``
+     - A pings and echoes 64 KiB of TCP with a host of the second
+       subnet.
+   * - ``test_mrouter_alias_udp_source``
+     - The node sends UDP to the second subnet from the alias address.
+   * - ``test_mrouter_alias_tcp_source``
+     - The node connects over TCP to the second subnet from the alias
+       address.
+   * - ``test_mrouter_alias_getsockname``
+     - ``getsockname()`` after a UDP ``connect()`` gives the alias
+       address.
+   * - ``test_mrouter_alias_udp_server``
+     - A UDP server on any address answers on the alias address.
+   * - ``test_mrouter_alias_masquerade``
+     - MASQUERADE: the second subnet sees the alias address.
+   * - ``test_mrouter_alias_martian_source``
+     - Echo requests with the directed broadcast of either subnet as
+       source get no reply; a host source does.
+   * - ``test_mrouter_alias_down``
+     - ``ifdown`` of the alias removes it and leaves the interface up.
+   * - ``test_mrouter_alias_delete``
+     - ``SIOCDIFADDR`` of the alias removes only the alias.
+   * - ``test_mrouter_alias_second``
+     - Two aliases and the primary address answer.
+   * - ``test_mrouter_alias_table_full``
+     - A third alias (table full) leaves the other addresses.
+
 ``cyphal`` module
 -----------------
 

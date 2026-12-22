@@ -86,6 +86,10 @@ sessions:
   - name: "qemu-intel64-sqlite"
     confpath: ntfc/configs/qemu-intel64/sqlite/config.yaml
     testpath: ntfc/tests/sqlite
+  - name: "qemu-intel64-mrouter"
+    confpath: ntfc/configs/qemu-intel64/mrouter/config.yaml
+    testpath: ntfc/tests/mrouter
+    resources: [tl-rbr0]
   - name: "qemu-intel64-router"
     confpath: ntfc/configs/qemu-intel64/router/config.yaml
     testpath: ntfc/tests/router

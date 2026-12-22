@@ -600,6 +600,27 @@ X.509 and PEM parsing) is an Mbed TLS client/server::
 - Verdict: ``netpolltl: PASS write n=<n> ms=<ms>`` or
   ``netpolltl: FAIL write ...``; exit 0 on PASS.
 
+``apps/routetl``
+~~~~~~~~~~~~~~~~
+
+``routetl`` (``CONFIG_TESTLAB_ROUTETL``) configures multicast routing and
+queries interface addresses::
+
+   routetl mrd [-6] &
+   routetl srcaddr <ipv4>
+   routetl ifaddr <ifname>
+   routetl deladdr <ifname>
+
+- ``mrd`` reads operations from the FIFO ``/dev/routetl``: ``init``,
+  ``done``, ``version``, ``addvif <vif> <ifname|#index>``,
+  ``delvif <vif>``, ``addmfc <group> <parent> <ttl,...>``,
+  ``delmfc <group> <parent>``, ``flush mfc|vifs``, ``dup``, ``reopen``,
+  ``quit``; ``other <op>`` and ``udp <op>`` run on a second routing
+  socket or a UDP socket. It prints the IGMP messages it receives.
+- ``srcaddr``: ``getsockname()`` after a UDP ``connect()``; ``ifaddr``:
+  ``SIOCGIFADDR``; ``deladdr``: ``SIOCDIFADDR``.
+- Verdict: ``routetl: PASS <op>`` or ``routetl: FAIL <op> <errno>``.
+
 ``apps/sertl``
 ~~~~~~~~~~~~~~
 
@@ -1376,6 +1397,15 @@ the work of both NICs can run at the same time.
 
 The ``qemu-intel64`` ``router`` defconfig also builds ``NET_IGB``:
 ``-device igb`` in its ``config.yaml`` selects that NIC.
+
+``<target>-mrouter`` (``qemu-armv8a``, ``rv-virt``, ``qemu-intel64``;
+``resources: [tl-rbr0]``) runs ``ntfc/tests/mrouter``. Its defconfig
+``mrouter`` is ``router`` plus ``NET_IPFORWARD_BROADCAST``,
+``NET_IPFORWARD_MULTICAST``, ``NET_IGMP_SOCKET``,
+``NETDEV_MULTIPLE_IPv4`` (3 addresses), ``PIPES`` and ``routetl``.
+``routetl mrd`` is a multicast routing application: it runs the
+operations written to ``/dev/routetl`` (``MRT_*`` options) and prints a
+verdict for each.
 
 TLS (tls)
 ---------

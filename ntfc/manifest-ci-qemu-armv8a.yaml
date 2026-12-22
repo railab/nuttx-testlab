@@ -61,6 +61,10 @@ sessions:
   - name: "qemu-armv8a-sqlite-knsh"
     confpath: ntfc/configs/qemu-armv8a/sqlite-knsh/config.yaml
     testpath: ntfc/tests/sqlite
+  - name: "qemu-armv8a-mrouter"
+    confpath: ntfc/configs/qemu-armv8a/mrouter/config.yaml
+    testpath: ntfc/tests/mrouter
+    resources: [tl-rbr0]
   - name: "qemu-armv8a-router"
     confpath: ntfc/configs/qemu-armv8a/router/config.yaml
     testpath: ntfc/tests/router

@@ -1,0 +1,29 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_ROUTETL
+	tristate "routetl: multicast routing and interface address test tool"
+	default n
+	depends on NET_IPFORWARD_MULTICAST && NETDEV_IFINDEX && PIPES
+	---help---
+		Runs a multicast routing daemon controlled through a FIFO, using
+		the MRT_* and MRT6_* socket options, and queries or deletes
+		interface addresses.
+
+if TESTLAB_ROUTETL
+
+config TESTLAB_ROUTETL_PROGNAME
+	string "Program name"
+	default "routetl"
+
+config TESTLAB_ROUTETL_PRIORITY
+	int "routetl task priority"
+	default 100
+
+config TESTLAB_ROUTETL_STACKSIZE
+	int "routetl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif

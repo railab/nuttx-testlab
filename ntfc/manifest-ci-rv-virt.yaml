@@ -48,6 +48,10 @@ sessions:
   - name: "rv-virt-fuse"
     confpath: ntfc/configs/rv-virt/fuse/config.yaml
     testpath: ntfc/tests/fuse
+  - name: "rv-virt-mrouter"
+    confpath: ntfc/configs/rv-virt/mrouter/config.yaml
+    testpath: ntfc/tests/mrouter
+    resources: [tl-rbr0]
   - name: "rv-virt-router"
     confpath: ntfc/configs/rv-virt/router/config.yaml
     testpath: ntfc/tests/router
