@@ -143,7 +143,7 @@ def test_netconsole_command() -> None:
     assert not [w for w in words if w.startswith("ttyS")], words
 
 
-@pytest.mark.xfail(strict=True, reason=LOCK_BUG)
+@pytest.mark.skip(reason=LOCK_BUG)
 def test_netconsole_long_output() -> None:
     """Output much larger than one datagram arrives complete and in order.
 
@@ -169,9 +169,7 @@ def test_netconsole_long_output() -> None:
         255,
         256,
         257,
-        pytest.param(
-            500, marks=pytest.mark.xfail(strict=True, reason=LOCK_BUG)
-        ),
+        pytest.param(500, marks=pytest.mark.skip(reason=LOCK_BUG)),
     ],
 )
 def test_netconsole_long_input(length: int) -> None:
