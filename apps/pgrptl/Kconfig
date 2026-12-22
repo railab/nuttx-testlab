@@ -1,0 +1,33 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_PGRPTL
+	tristate "pgrptl: process group and session test tool"
+	default n
+	depends on SCHED_PROCESS_GROUPS && SCHED_CHILD_STATUS && SCHED_WAITPID
+	depends on PIPES && LIBC_EXECFUNCS && !DISABLE_PTHREAD
+	depends on SIG_SIGSTOP_ACTION
+	---help---
+		Checks process group lifetime, waitpid() and signals by process
+		group, exec(), threads and the foreground process group of a
+		pseudo-terminal.  "pgrptl <case>" runs one case and prints one
+		verdict line "pgrptl: PASS <case>", "pgrptl: FAIL <case> ..."
+		or "pgrptl: SKIP <case> ...".
+
+if TESTLAB_PGRPTL
+
+config TESTLAB_PGRPTL_PROGNAME
+	string "Program name"
+	default "pgrptl"
+
+config TESTLAB_PGRPTL_PRIORITY
+	int "pgrptl task priority"
+	default 100
+
+config TESTLAB_PGRPTL_STACKSIZE
+	int "pgrptl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif

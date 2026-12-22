@@ -118,3 +118,9 @@ sessions:
   - name: "qemu-armv8a-virtio-status"
     confpath: ntfc/configs/qemu-armv8a/virtio-status/config.yaml
     testpath: ntfc/tests/virtio
+  - name: "qemu-armv8a-pgrp"
+    confpath: ntfc/configs/qemu-armv8a/pgrp/config.yaml
+    testpath: ntfc/tests/pgrp
+  - name: "qemu-armv8a-pgrp-knsh"
+    confpath: ntfc/configs/qemu-armv8a/pgrp-knsh/config.yaml
+    testpath: ntfc/tests/pgrp

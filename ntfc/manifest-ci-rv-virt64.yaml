@@ -45,3 +45,6 @@ sessions:
   - name: "rv-virt64-virtio-status"
     confpath: ntfc/configs/rv-virt64/virtio-status/config.yaml
     testpath: ntfc/tests/virtio
+  - name: "rv-virt64-pgrp-knsh"
+    confpath: ntfc/configs/rv-virt64/pgrp-knsh/config.yaml
+    testpath: ntfc/tests/pgrp

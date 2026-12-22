@@ -79,3 +79,6 @@ sessions:
   - name: "sim-hostfs"
     confpath: ntfc/configs/sim/hostfs/config.yaml
     testpath: ntfc/tests/fs/test_fs_hostfs.py
+  - name: "sim-pgrp"
+    confpath: ntfc/configs/sim/pgrp/config.yaml
+    testpath: ntfc/tests/pgrp

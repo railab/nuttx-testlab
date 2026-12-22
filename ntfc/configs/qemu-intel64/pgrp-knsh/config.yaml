@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Kernel build: NTFC starts QEMU in the build directory, so tlbin
+# (path=.) exports the build with the programs in bin/.
+
+config:
+  cwd: './external'
+  build_dir: './build/qemu-intel64/pgrp-knsh'
+
+product:
+  name: "qemu-intel64-pgrp-knsh"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      line_buffered: true
+      boot_timeout: 30
+      exec_path: 'qemu-system-x86_64'
+      exec_args: '-m 1G -cpu host -enable-kvm -nographic -serial mon:stdio
+                  -fsdev local,id=tlbin,security_model=none,readonly=on,path=.
+                  -device virtio-9p-pci,fsdev=tlbin,mount_tag=tlbin'
+      defconfig: '../../boards/x86_64/qemu/qemu-intel64/configs/pgrp-knsh'

@@ -323,6 +323,25 @@ per event to a log, and the log is compared with the required order.
 - Verdict: ``schedtl: PASS <case> log=<log>`` or ``schedtl: FAIL <case>
   log=<log> want=<order> <reason>``; exit 0 on PASS.
 
+``apps/pgrptl``
+~~~~~~~~~~~~~~~
+
+``pgrptl`` (``CONFIG_TESTLAB_PGRPTL``, needs
+``SCHED_PROCESS_GROUPS``, ``SCHED_CHILD_STATUS``,
+``SIG_SIGSTOP_ACTION``, pipes and pthreads) checks process groups and
+sessions against the POSIX text quoted in
+``ntfc/tests/pgrp/test_pgrp.py``. ``pgrptl <case>`` runs one case; the
+children are ``pgrptl`` again and take commands over pipes. The terminal
+cases (``term_*``) run in a ``POSIX_SPAWN_SETSID`` child that opens a
+pseudo-terminal and takes it with ``TIOCSCTTY``. Defconfigs
+``configs/pgrp`` (flat) and ``configs/pgrp-knsh`` (``pgrp64-knsh`` for
+``rv-virt64``: the kernel build of ``v9fs-knsh``, programs loaded over
+9P); they add ``PSEUDOTERM``, ``TTY_SIGINT``, ``TTY_SIGTSTP`` and
+``SERIAL_WINSIZE``.
+
+- Verdict: ``pgrptl: PASS <case>``, ``pgrptl: FAIL <case> line <n>
+  errno <e>: <expression>`` or ``pgrptl: SKIP <case> <reason>``.
+
 ``apps/cantl``
 ~~~~~~~~~~~~~~
 

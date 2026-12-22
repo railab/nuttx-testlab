@@ -3914,3 +3914,82 @@ Sessions of the ``hw`` module (``modules: Testlab_Hw``, defconfig
 
 Ethernet sessions (the Ethernet tests above, defconfig ``configs/hw-net1``
 of the board): ``nucleo-f439zi-hw-net1``, ``stm32h573i-dk-hw-net1``.
+
+``pgrp`` module
+---------------
+
+Source: ``ntfc/tests/pgrp/test_pgrp.py``. Process groups, sessions and
+the foreground group of a pseudo-terminal (``pgrptl``), one node. The
+terminal tests run in a new session that takes the pseudo-terminal as its
+controlling terminal.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Session
+     - Manifest
+   * - ``sim-pgrp``
+     - ``ntfc/manifest-ci-sim.yaml``
+   * - ``qemu-armv8a-pgrp``
+     - ``ntfc/manifest-ci-qemu-armv8a.yaml``
+   * - ``qemu-armv8a-pgrp-knsh``
+     - ``ntfc/manifest-ci-qemu-armv8a.yaml``
+   * - ``qemu-intel64-pgrp``
+     - ``ntfc/manifest-ci-qemu-intel64.yaml``
+   * - ``qemu-intel64-pgrp-knsh``
+     - ``ntfc/manifest-ci-qemu-intel64.yaml``
+   * - ``rv-virt-pgrp``
+     - ``ntfc/manifest-ci-rv-virt.yaml``
+   * - ``rv-virt64-pgrp-knsh``
+     - ``ntfc/manifest-ci-rv-virt64.yaml``
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Test
+     - PASS criterion
+   * - ``test_pgrp_zombie_kill``
+     - ``kill(-pgrp, 0)``, ``killpg()`` and a signal succeed for a group of which only a zombie is left; ``ESRCH`` after the wait.
+   * - ``test_pgrp_zombie_getpgid``
+     - ``getpgid()`` and ``getsid()`` of a zombie child.
+   * - ``test_pgrp_zombie_join``
+     - ``setpgid()`` of another child joins a group that only a zombie is in.
+   * - ``test_pgrp_zombie_spawn_join``
+     - ``POSIX_SPAWN_SETPGROUP`` joins such a group.
+   * - ``test_pgrp_zombie_setsid``
+     - ``setsid()`` gives ``EPERM`` while a zombie is in the group with the caller's ID.
+   * - ``test_pgrp_leader_gone``
+     - After the leader is waited for, the group ID still works with ``getpgid()``, ``kill()``, a spawn join, ``killpg()`` and ``waitpid()``.
+   * - ``test_pgrp_wait_moved``
+     - ``waitpid()`` by group follows children that moved with ``setpgid()`` and ``setsid()``.
+   * - ``test_pgrp_thread_signal``
+     - ``killpg()`` and ``kill(-pgrp)`` run the handler of a four-thread member once each; its threads see the same IDs.
+   * - ``test_pgrp_thread_setpgid``
+     - ``setpgid(0, 0)`` in a second thread moves the process.
+   * - ``test_pgrp_thread_spawn``
+     - A child that a second thread spawns: ``getppid()``, group and ``waitpid(-pgrp)`` as for any child.
+   * - ``test_pgrp_thread_fork``
+     - ``setpgid()`` moves a child that a second thread forked (skip without ``fork()``).
+   * - ``test_pgrp_exec_group``
+     - ``execvp()`` keeps the process ID, group, session and parent of a group leader.
+   * - ``test_pgrp_exec_session``
+     - The same for a session leader.
+   * - ``test_pgrp_spawn_fail_nochild``
+     - ``posix_spawn()`` with a group that does not exist gives ``EPERM`` and makes no child.
+   * - ``test_pgrp_orphan_ttin``
+     - ``SIGTTIN`` and ``SIGTTOU`` do not stop an orphaned group; they stop another group.
+   * - ``test_pgrp_orphan_parent_exit``
+     - After the parent exits, ``SIGTSTP`` does not stop the child.
+   * - ``test_pgrp_tty_intr_background``
+     - INTR signals each foreground process and no background one.
+   * - ``test_pgrp_tty_susp``
+     - SUSP stops the foreground group; ``waitpid()`` reports both stops and both continues.
+   * - ``test_pgrp_tty_winsize``
+     - ``tcsetwinsize()`` sends ``SIGWINCH`` to the foreground group, not for an unchanged size.
+   * - ``test_pgrp_tcgetsid``
+     - ``tcgetsid()`` gives the session ID also with another group in the foreground.
+   * - ``test_pgrp_tcsetpgrp_no_group``
+     - ``tcsetpgrp()`` to a group that does not exist: ``EPERM``.
+   * - ``test_pgrp_tcsetpgrp_session``
+     - ``tcsetpgrp()`` to a group of another session: ``EPERM``.
