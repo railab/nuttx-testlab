@@ -613,6 +613,21 @@ X.509 and PEM parsing) is an Mbed TLS client/server::
 - Verdict: ``sertl: PASS|FAIL dev=<dev> rx=<n>``; exit 0 on PASS.
   ``sertl: FAIL dev=<dev> termios errno=<n>`` if raw mode cannot be set.
 
+``apps/gsmtl``
+~~~~~~~~~~~~~~
+
+``gsmtl`` (``CONFIG_TESTLAB_GSMTL``) holds GSMMUX virtual ports open::
+
+   gsmtl <dev> [<dev> [<dev>]]
+
+- Opens the ports raw and ``O_NONBLOCK``, prints ``gsmtl: ready``.
+- Console commands: ``s`` status; ``w <n> <len>`` writes ``<len>``
+  pattern bytes (byte ``i`` is ``i * 7 + 13``) to the ``<n>``-th port,
+  answered by ``gsmtl: queued``; ``q`` status and exit.
+- Verdict: ``gsmtl: PASS status|quit p<n>=<count>:<fnv1a>:<hex of the
+  first 64 bytes>`` per port; ``gsmtl: FAIL ...`` on an open error or
+  after 120 s without events.
+
 ``apps/usbtl``
 ~~~~~~~~~~~~~~
 

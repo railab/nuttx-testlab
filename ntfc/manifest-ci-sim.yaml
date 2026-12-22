@@ -52,6 +52,10 @@ sessions:
     confpath: ntfc/configs/sim/serial/config.yaml
     testpath: ntfc/tests/serial/test_serial_tty.py
     resources: [ttyTL0]
+  - name: "sim-gsmmux"
+    confpath: ntfc/configs/sim/gsmmux/config.yaml
+    testpath: ntfc/tests/serial/test_serial_gsmmux.py
+    resources: [ttyTL0]
   - name: "sim-tls"
     confpath: ntfc/configs/sim/tls/config.yaml
     testpath: ntfc/tests/tls

@@ -2220,6 +2220,90 @@ output it cannot pass on at once.
    * - ``test_serial_bulk_duplex``
      - 64 KiB each way at once, both sides at 11520 B/s, arrive intact.
 
+``serial`` GSM 07.10 multiplexer
+--------------------------------
+
+Source: ``ntfc/tests/serial/test_serial_gsmmux.py``. ``CONFIG_UART_GSMMUX``
+on the node end of the serial line; the host is the 3GPP TS 27.010 basic
+option initiator (``ntfc/tests/_gsmmux_peer.py``), ``gsmtl``
+(``apps/gsmtl``) holds ``/dev/ttyGSM1`` and ``/dev/ttyGSM2`` (DLCI 1,
+2). N1 is 31. Sessions: ``sim-gsmmux``, ``qemu-armv8a-gsmmux``,
+``rv-virt-gsmmux``, ``qemu-intel64-gsmmux``, on the serial lines of the
+``*-serial`` sessions.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_gsmmux_sabm_ua``
+     - SABM with P=1 on DLCI 0, 1, 2 gets UA with F=1 and C/R=1.
+   * - ``test_gsmmux_sabm_unknown_dlc``
+     - SABM on a DLCI the node does not have gets DM with F=1.
+   * - ``test_gsmmux_sabm_without_poll``
+     - SABM with P=0 gets no response.
+   * - ``test_gsmmux_disc``
+     - DISC on an established DLC (0 or 1) gets UA with F=1.
+   * - ``test_gsmmux_disc_disconnected``
+     - DISC on a DLC never established gets DM with F=1.
+   * - ``test_gsmmux_host_to_node``
+     - All 256 octet values, ``0xF9`` included, reach the port of each
+       DLC and only that one.
+   * - ``test_gsmmux_node_to_host``
+     - 512 bytes written to a port arrive on its DLC in UIH frames of at
+       most 31 octets, FCS over the header only.
+   * - ``test_gsmmux_data_cr_bit``
+     - The node's data frames have C/R=0.
+   * - ``test_gsmmux_data_poll_bit``
+     - The node's data frames have P=0.
+   * - ``test_gsmmux_msc_before_data``
+     - The node sends an MSC command before the first data of a new DLC.
+   * - ``test_gsmmux_msc_response``
+     - MSC, with and without break octet, gets an MSC response (C/R=0 in
+       the type) with the same DLCI and signals.
+   * - ``test_gsmmux_msc_response_not_answered``
+     - An MSC response gets no answer.
+   * - ``test_gsmmux_control_response``
+     - PSC, CLD, Test (same value octets), FCon and FCoff get their
+       response.
+   * - ``test_gsmmux_nsc``
+     - PN, RPN, RLS, SNC get their response or NSC, an unknown type NSC.
+   * - ``test_gsmmux_flow_control``
+     - After FCoff, or MSC with FC set, a port write puts no data on the
+       line.
+   * - ``test_gsmmux_data_before_sabm``
+     - Data for a DLC not yet established does not reach the port.
+   * - ``test_gsmmux_no_data_without_dlc``
+     - A write to a port whose DLC is not established puts no data on the
+       line.
+   * - ``test_gsmmux_ui_frame``
+     - A UI frame with the FCS over all fields is delivered.
+   * - ``test_gsmmux_ui_bad_fcs``
+     - A UI frame with a header-only FCS is discarded.
+   * - ``test_gsmmux_invalid_frame``
+     - Frames with a wrong FCS or no closing flag get no answer and are
+       not delivered; the next frame is.
+   * - ``test_gsmmux_interframe_flags``
+     - Frames preceded by extra flags are delivered.
+   * - ``test_gsmmux_shared_flag``
+     - Two frames sharing one flag are both delivered.
+   * - ``test_gsmmux_address_extension``
+     - A frame whose address has EA=0 is discarded.
+   * - ``test_gsmmux_two_octet_length``
+     - A two-octet length indicator (1 and 31 octets) is accepted.
+   * - ``test_gsmmux_oversize_frame``
+     - A frame of 32 or 100 octets (N1 31) does not reach the port; the
+       next frame does.
+   * - ``test_gsmmux_bulk_to_node``
+     - 4 KiB per DLC, frames interleaved at 11520 B/s, arrive intact.
+   * - ``test_gsmmux_bulk_from_node``
+     - Both ports write 4 KiB at once; every byte arrives on its own DLC
+       in order.
+   * - ``test_gsmmux_reopen``
+     - After both ports are closed and reopened, data passes in both
+       directions.
+
 ``serial`` YMODEM
 -----------------
 

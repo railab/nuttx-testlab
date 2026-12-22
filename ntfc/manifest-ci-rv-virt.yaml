@@ -35,6 +35,10 @@ sessions:
     confpath: ntfc/configs/rv-virt/serial/config.yaml
     testpath: ntfc/tests/serial/test_serial_tty.py
     resources: [ttyTL0]
+  - name: "rv-virt-gsmmux"
+    confpath: ntfc/configs/rv-virt/gsmmux/config.yaml
+    testpath: ntfc/tests/serial/test_serial_gsmmux.py
+    resources: [ttyTL0]
   - name: "rv-virt-python"
     confpath: ntfc/configs/rv-virt/python/config.yaml
     testpath: ntfc/tests/python

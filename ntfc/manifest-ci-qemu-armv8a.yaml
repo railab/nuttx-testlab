@@ -39,6 +39,10 @@ sessions:
     confpath: ntfc/configs/qemu-armv8a/serial/config.yaml
     testpath: ntfc/tests/serial/test_serial_tty.py
     resources: [ttyTL0]
+  - name: "qemu-armv8a-gsmmux"
+    confpath: ntfc/configs/qemu-armv8a/gsmmux/config.yaml
+    testpath: ntfc/tests/serial/test_serial_gsmmux.py
+    resources: [ttyTL0]
   - name: "qemu-armv8a-v9fs"
     confpath: ntfc/configs/qemu-armv8a/v9fs/config.yaml
     testpath: ntfc/tests/fs

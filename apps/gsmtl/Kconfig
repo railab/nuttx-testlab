@@ -1,0 +1,28 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_GSMTL
+	tristate "gsmtl: GSM 07.10 virtual port test tool"
+	default n
+	depends on UART_GSMMUX
+	---help---
+		Holds GSMMUX virtual serial ports open, records the bytes each
+		one receives and writes test data on request.
+
+if TESTLAB_GSMTL
+
+config TESTLAB_GSMTL_PROGNAME
+	string "Program name"
+	default "gsmtl"
+
+config TESTLAB_GSMTL_PRIORITY
+	int "gsmtl task priority"
+	default 100
+
+config TESTLAB_GSMTL_STACKSIZE
+	int "gsmtl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif
