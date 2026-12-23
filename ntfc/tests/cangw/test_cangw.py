@@ -613,16 +613,26 @@ def test_cangw_flush() -> None:
 
 @pytest.mark.parametrize(
     "args",
-    ["add -s 99 -d can1", "add -s can0 -d 99", "add -s can0"],
-    ids=["no-source", "no-destination", "one-interface"],
+    ["add -s 99 -d can1", "add -s can0 -d 99"],
+    ids=["source", "destination"],
 )
 def test_cangw_add_bad_interface(args: str) -> None:
-    """A rule needs two existing interfaces, else ``ENODEV``.
+    """An interface of a rule has to exist, else ``ENODEV``.
 
-    ``gw.c``: "specifying two interfaces is mandatory", ``err =
-    -ENODEV``.
+    ``gw.c`` ``cgw_create_job()``: ``err = -ENODEV;`` unless both
+    interface indices are found.
     """
     assert cangwtl(args)[0] == errno.ENODEV
+
+
+def test_cangw_receive_only_rule() -> None:
+    """A rule without a destination is accepted and forwards nothing.
+
+    NuttX extension, ``netlink_add_cangw_rule()``: "a rule without a
+    destination is a valid receive-only rule".
+    """
+    assert cangwtl(f"add -s {SRC}")[0] == 0
+    check_forwarded(FRAMES, expected=[])
 
 
 @pytest.mark.xfail(

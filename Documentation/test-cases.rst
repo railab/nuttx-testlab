@@ -1835,7 +1835,9 @@ that of the Linux CAN gateway. Sessions: ``qemu-armv8a-can-gw``,
    * - ``test_cangw_flush``
      - ``cangw -F`` request (both indices 0) removes all rules.
    * - ``test_cangw_add_bad_interface``
-     - Unknown or missing interface: ``ENODEV``.
+     - Unknown source or destination interface: ``ENODEV``.
+   * - ``test_cangw_receive_only_rule``
+     - A rule without a destination is accepted and forwards nothing.
    * - ``test_cangw_add_not_can``
      - Loopback as source or destination: ``ENODEV``.
    * - ``test_cangw_add_same_interface_refused``
