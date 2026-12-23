@@ -656,7 +656,20 @@ def test_gsmmux_ui_bad_fcs(mux: Peer) -> None:
     expect_rx(1, b"good")
 
 
-@pytest.mark.parametrize("bad", ["fcs", "no-closing-flag"])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "fcs",
+        pytest.param(
+            "no-closing-flag",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="uart_gsmmux.c gsmmux_read_frame() delivers a frame "
+                "before the closing flag if the read ends after the FCS",
+            ),
+        ),
+    ],
+)
 def test_gsmmux_invalid_frame(mux: Peer, bad: str) -> None:
     """An invalid frame is discarded without an answer.
 
@@ -673,8 +686,11 @@ def test_gsmmux_invalid_frame(mux: Peer, bad: str) -> None:
         mux.send(1, UIH, b"bad", fcs_error=0x01)
         mux.send(1, DISC | PF, fcs_error=0x80)
     else:
-        mux.write(frame(1, UIH, b"bad")[:-1] + b"\x00")
-        mux.write(frame(1, DISC | PF)[:-1] + b"\x00")
+        for data in (frame(1, UIH, b"bad"), frame(1, DISC | PF)):
+            # Let the node read the frame up to its FCS first
+            mux.write(data[:-1])
+            time.sleep(0.2)
+            mux.write(b"\x00")
     assert mux.collect(1) == []
     mux.send(1, UIH, b"good")
     expect_rx(1, b"good")
@@ -711,8 +727,9 @@ def test_gsmmux_shared_flag(mux: Peer) -> None:
     """
     mux.establish(0)
     mux.establish(1)
-    mux.write(frame(1, UIH, b"one") + frame(1, UIH, b"two")[1:])
-    expect_rx(1, b"onetwo", timeout=3)
+    items = [b"%02d" % i for i in range(20)]
+    mux.write(bytes([FLAG]) + b"".join(frame(1, UIH, i)[1:] for i in items))
+    expect_rx(1, b"".join(items), timeout=3)
 
 
 @pytest.mark.xfail(

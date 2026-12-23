@@ -2378,7 +2378,7 @@ option initiator (``ntfc/tests/_gsmmux_peer.py``), ``gsmtl``
    * - ``test_gsmmux_interframe_flags``
      - Frames preceded by extra flags are delivered.
    * - ``test_gsmmux_shared_flag``
-     - Two frames sharing one flag are both delivered.
+     - 20 frames that share their flags are all delivered.
    * - ``test_gsmmux_address_extension``
      - A frame whose address has EA=0 is discarded.
    * - ``test_gsmmux_two_octet_length``
