@@ -1,0 +1,59 @@
+hw/net/can/ctucan_pci: Combine the interrupts of both cores.
+
+The two cores drive the same qemu_irq.  A core without a pending
+interrupt lowers the line while the other core still needs it, and the
+interrupt of the other core is lost.
+
+diff --git a/hw/net/can/ctucan_pci.c b/hw/net/can/ctucan_pci.c
+index 4065477..cc5d29c 100644
+--- a/hw/net/can/ctucan_pci.c
++++ b/hw/net/can/ctucan_pci.c
+@@ -71,7 +71,8 @@ struct CtuCanPCIState {
+     MemoryRegion    ctucan_io[CTUCAN_PCI_BAR_COUNT];
+ 
+     CtuCanCoreState ctucan_state[CTUCAN_PCI_CORE_COUNT];
+-    qemu_irq        irq;
++    qemu_irq        *irqs;
++    uint32_t        irq_state;
+ 
+     char            *model; /* The model that support, only SJA1000 now. */
+     CanBusState     *canbus[CTUCAN_PCI_CORE_COUNT];
+@@ -160,6 +161,15 @@ static const MemoryRegionOps ctucan_pci_cores_io_ops = {
+     .valid.max_access_size = 4,
+ };
+ 
++static void ctucan_pci_irq_handler(void *opaque, int n, int level)
++{
++    CtuCanPCIState *d = opaque;
++
++    /* The cores share INTA: keep it asserted while any core needs it. */
++    d->irq_state = deposit32(d->irq_state, n, 1, level != 0);
++    pci_set_irq(&d->dev, d->irq_state != 0);
++}
++
+ static void ctucan_pci_realize(PCIDevice *pci_dev, Error **errp)
+ {
+     CtuCanPCIState *d = CTUCAN_PCI_DEV(pci_dev);
+@@ -169,10 +179,11 @@ static void ctucan_pci_realize(PCIDevice *pci_dev, Error **errp)
+     pci_conf = pci_dev->config;
+     pci_conf[PCI_INTERRUPT_PIN] = 0x01; /* interrupt pin A */
+ 
+-    d->irq = pci_allocate_irq(&d->dev);
++    d->irqs = qemu_allocate_irqs(ctucan_pci_irq_handler, d,
++                                 CTUCAN_PCI_CORE_COUNT);
+ 
+     for (i = 0 ; i < CTUCAN_PCI_CORE_COUNT; i++) {
+-        ctucan_init(&d->ctucan_state[i], d->irq);
++        ctucan_init(&d->ctucan_state[i], d->irqs[i]);
+     }
+ 
+     for (i = 0 ; i < CTUCAN_PCI_CORE_COUNT; i++) {
+@@ -204,7 +215,7 @@ static void ctucan_pci_exit(PCIDevice *pci_dev)
+         ctucan_disconnect(&d->ctucan_state[i]);
+     }
+ 
+-    qemu_free_irq(d->irq);
++    qemu_free_irqs(d->irqs, CTUCAN_PCI_CORE_COUNT);
+ }
+ 
+ static const VMStateDescription vmstate_ctucan_pci = {

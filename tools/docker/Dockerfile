@@ -10,9 +10,10 @@
 # (nuttx-toolchain-arm / nuttx-toolchain-arm64 / nuttx-toolchain-riscv
 # stages).
 
-# QEMU for the virtio-spi sessions only: Ubuntu 24.04's QEMU 8.2 has no
-# virtio SPI device model (vhost-user-spi-device came later). Installed
-# under /opt/qemu-11; every other session keeps the distribution QEMU.
+# QEMU for the virtio-spi and ctucan_pci sessions: Ubuntu 24.04's QEMU 8.2
+# has no virtio SPI device model (vhost-user-spi-device came later), and
+# ctucan_pci needs a patch. Installed under /opt/qemu-11; every other
+# session keeps the distribution QEMU.
 FROM ubuntu:24.04 AS qemu11
 
 ARG DEBIAN_FRONTEND=noninteractive
@@ -35,10 +36,14 @@ RUN apt-get update \
         xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
+# Lost interrupts of the two-core CTU CAN FD card
+COPY qemu-ctucan-irq.patch /tmp/
+
 RUN curl -fsSL --retry 5 --retry-all-errors -o /tmp/dl.tar "https://download.qemu.org/qemu-${QEMU_VERSION}.tar.xz" \
     && tar -xJf /tmp/dl.tar -C /tmp \
     && rm /tmp/dl.tar \
     && cd "/tmp/qemu-${QEMU_VERSION}" \
+    && patch -p1 < /tmp/qemu-ctucan-irq.patch \
     && ./configure --prefix=/opt/qemu-11 \
        --target-list=aarch64-softmmu,riscv32-softmmu,x86_64-softmmu \
        --disable-docs --disable-user --disable-tools \

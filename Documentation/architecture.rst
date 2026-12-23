@@ -1533,7 +1533,7 @@ drive GPIO inputs.
 
 The SPI device model is not in Ubuntu 24.04's QEMU 8.2: the
 ``virtio-spi`` sessions run ``/opt/qemu-11/bin/qemu-system-*``, a QEMU
-11.1 the Docker image builds for these targets only.
+11.1 the Docker image builds for these and the ``ctucan_pci`` sessions.
 
 The ``virtio-gpio`` defconfigs enable ``IOEXPANDER_DUMMY``, the only
 driver without hardware that selects ``IOEXPANDER_INT_ENABLE``, which
