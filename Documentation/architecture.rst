@@ -369,6 +369,25 @@ pseudo-terminal and takes it with ``TIOCSCTTY``. Defconfigs
 - Verdict: ``pgrptl: PASS <case>``, ``pgrptl: FAIL <case> line <n>
   errno <e>: <expression>`` or ``pgrptl: SKIP <case> <reason>``.
 
+``apps/logtl``
+~~~~~~~~~~~~~~
+
+``logtl`` (``CONFIG_TESTLAB_LOGTL``) writes ``syslog()`` messages:
+
+- ``logtl emit <token> <facility>.<level>...``: one message
+  ``<token> <facility>.<level>`` per argument; facilities ``user``,
+  ``local0`` to ``local7`` and ``none`` (no facility), levels ``emerg``
+  to ``debug``.
+- ``logtl mask <token> <level>...``: sets the ``setlogmask()`` mask of
+  the levels, writes one message ``<token> <level>`` per level
+  (``LOG_LOCAL1``) and restores the mask; checks the return values of
+  ``setlogmask()``.
+- ``logtl file <path> <token> <count>`` (``CONFIG_SYSLOG_FILE``, flat
+  build): opens a SYSLOG file channel, writes ``count`` messages
+  ``<token> i=<n>`` and closes the channel.
+- Verdict: ``logtl: PASS <command> ...`` or
+  ``logtl: FAIL <command> <reason>``; exit 0 on PASS.
+
 ``apps/cantl``
 ~~~~~~~~~~~~~~
 

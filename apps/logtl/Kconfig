@@ -1,0 +1,31 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_LOGTL
+	tristate "logtl: syslog test tool"
+	default n
+	depends on SYSLOG
+	---help---
+		Writes syslog() messages with given priorities ("emit"), under a
+		setlogmask() mask ("mask") or into a SYSLOG file channel
+		("file", needs SYSLOG_FILE and the flat build) and prints one
+		verdict line "logtl: PASS <command> ..." or
+		"logtl: FAIL <command> <reason>".
+
+if TESTLAB_LOGTL
+
+config TESTLAB_LOGTL_PROGNAME
+	string "Program name"
+	default "logtl"
+
+config TESTLAB_LOGTL_PRIORITY
+	int "logtl task priority"
+	default 100
+
+config TESTLAB_LOGTL_STACKSIZE
+	int "logtl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif

@@ -601,6 +601,9 @@ sessions as the ``ip`` module.
    * - ``test_mcast_membership_lifetime``
      - node0's membership is still in the bridge table 20 s after the
        join, and is gone within 10 s after its socket closes.
+   * - ``test_mcast_solicited_node_report``
+     - The solicited-node group of the address of node0 (node1) is in the
+       bridge table within 10 s.
    * - ``test_mcast_igmp_query_not_member``
      - Three host IGMPv2 Group-Specific Queries (to 224.0.0.1) for a
        group node0 never joined: no report, the group is not in the
@@ -949,6 +952,43 @@ peer is pymodbus (master, or slave on port 1502). Same sessions as the
    * - ``test_modbus_master_to_node_slave``
      - node0 writes registers and coils on a node1 slave and reads them
        back; untouched registers keep the register map values.
+
+``ip`` syslog
+-------------
+
+Source: ``ntfc/tests/ip/test_ip_syslog.py``. node0 writes messages
+with ``logtl``; the host reads the RAMLOG with ``dmesg`` and parses the
+RFC 5424 format (``CONFIG_SYSLOG_RFC5424``); the file test uses a SYSLOG
+file channel on a tmpfs. Sessions: ``rv-virt-ip-pair``,
+``qemu-armv8a-ip-pair``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_syslog_message``
+     - A ``local4.notice`` message is one line with the RFC 5424
+       syntax: PRI ``<165>``, VERSION 1, a valid TIMESTAMP,
+       HOSTNAME ``CONFIG_LIBC_HOSTNAME``, APP-NAME ``logtl`` and the
+       message text.
+   * - ``test_syslog_priority``
+     - 20 messages of the facilities ``user`` and ``local0`` to
+       ``local7`` and all 8 severities are logged with PRI = facility * 8
+       + severity.
+   * - ``test_syslog_default_facility``
+     - Messages written without a facility have the facility
+       ``user`` (1).
+   * - ``test_syslog_setlogmask``
+     - ``setlogmask()`` returns the previous mask and keeps the mask
+       with argument 0; of 8 messages, one per severity, exactly those
+       in the mask are logged (up to warning; err and debug; emerg).
+   * - ``test_syslog_file_rotation``
+     - Two short runs append to one log file; each run that finds the
+       file over ``CONFIG_SYSLOG_FILE_SIZE_LIMIT`` starts a new file
+       and moves the old ones to ``log.0``, ``log.1``; never more
+       than ``CONFIG_SYSLOG_FILE_ROTATIONS`` old files.
 
 ``ip`` iperf
 ------------

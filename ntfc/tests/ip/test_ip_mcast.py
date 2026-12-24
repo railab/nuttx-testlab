@@ -30,7 +30,7 @@ import socket
 import struct
 import subprocess
 import time
-from typing import Iterator
+from typing import Iterator, List
 
 import pytest
 from _net_common import (
@@ -53,6 +53,8 @@ GROUPS = {False: "239.42.0.1", True: "ff12::42"}
 # Joined by no other test, so no other node holds it.
 LIFETIME_GROUPS = {False: "239.42.0.2", True: "ff12::43"}
 ALL_NODES = "ff02::1"
+# RFC 4291, 2.7.1: ff02::1:ff00:0/104 and the low 24 bits of NODE_IP6S.
+SOLICITED_NODES = ("ff02::1:ff00:10", "ff02::1:ff00:11")
 SERVER_VERDICT_RE = r"nettl: (PASS|FAIL) rx=\d+ err=\d+"
 MEMBERSHIP_S = 15  # mcast_membership_interval in testenv/ip-pair.sh
 
@@ -65,6 +67,12 @@ NOT_MEMBER_GROUP = "239.42.0.9"
 ALL_SYSTEMS = "224.0.0.1"
 IGMP_QUERY = 0x11
 IP_ROUTER_ALERT = b"\x94\x04\x00\x00"
+
+SOLICITED_NODE_BUG = (
+    "net/icmpv6 and net/mld: no code joins the solicited-node group of an "
+    "address that is assigned to a device (mld_joingroup() is only called "
+    "for IPV6_JOIN_GROUP of a socket), so the node never reports the group"
+)
 
 FAMILIES = [pytest.param(False, id="v4"), pytest.param(True, id="v6")]
 
@@ -81,6 +89,10 @@ LIFETIME_FAMILIES = [
 ]
 
 
+class KnownBugError(Exception):
+    """The node shows exactly the symptom of a known bug."""
+
+
 def _querier(on: bool) -> None:
     """Turn the host bridge IGMP/MLD querier on or off.
 
@@ -93,12 +105,65 @@ def _querier(on: bool) -> None:
     )
 
 
+def _pin_neighbors() -> List[str]:
+    """Resolve the IPv6 addresses of host and nodes among each other.
+
+    The nodes keep a resolved neighbor; the host drops an unused entry
+    after a while, so its entries of the nodes are made permanent.
+
+    :return: pinned node addresses
+    """
+    if not pytest.products[0].core(0).conf.kv_check("CONFIG_NET_IPv6"):
+        return []
+    for node, addr in enumerate(NODE_IP6S):
+        for peer in (HOST_IP6, NODE_IP6S[1 - node]):
+            ret = (
+                pytest.products[node]
+                .core(0)
+                .sendCommand(
+                    f"ping6 -c 2 {peer}", " 0% packet loss", timeout=15
+                )
+            )
+            assert ret == 0, f"no echo reply from {peer} to {addr}"
+    for addr in NODE_IP6S:
+        out = subprocess.run(
+            ["ip", "-j", "neigh", "show", addr, "dev", BRIDGE],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        mac = json.loads(out)[0]["lladdr"]
+        _host_neigh(addr, "lladdr", mac, "nud", "permanent")
+    return list(NODE_IP6S)
+
+
+def _host_neigh(addr: str, *entry: str) -> None:
+    """Replace the entry of a node in the host neighbor table.
+
+    :param addr: node IPv6 address
+    :param entry: ``ip neigh replace`` arguments of the entry
+    """
+    subprocess.run(
+        ["ip", "neigh", "replace", addr, "dev", BRIDGE, *entry], check=True
+    )
+
+
 @pytest.fixture(scope="module", autouse=True)
 def querier() -> Iterator[None]:
-    """Make the host bridge the querier for the tests in this module."""
+    """Make the host bridge the querier for the tests in this module.
+
+    With a querier the bridge forwards a Neighbor Solicitation only to
+    the ports that reported the solicited-node group.  That is the
+    subject of :func:`test_mcast_solicited_node_report`; the other tests
+    must not depend on it, nor on what earlier modules left in the
+    neighbor tables, so all addresses are resolved before.
+    """
+    pinned = _pin_neighbors()
     _querier(True)
     yield
     _querier(False)
+    for addr in pinned:
+        _host_neigh(addr, "nud", "stale")
 
 
 def _skip_unless(ipv6: bool) -> None:
@@ -202,6 +267,31 @@ def test_mcast_membership_lifetime(ipv6: bool) -> None:
         assert _wait_member(group, False, 10), "group not left on close"
     finally:
         _querier(True)
+
+
+@pytest.mark.xfail(
+    strict=True, reason=SOLICITED_NODE_BUG, raises=KnownBugError
+)
+@pytest.mark.parametrize("node", [0, 1])
+def test_mcast_solicited_node_report(node: int) -> None:
+    """The node reports the solicited-node group of its address.
+
+    RFC 4861, 7.2.1: "When a multicast-capable interface becomes enabled,
+    the node MUST join the all-nodes multicast address on that interface,
+    as well as the solicited-node multicast address corresponding to each
+    of the IP addresses assigned to the interface." and "Joining the
+    solicited-node multicast address is done using a Multicast Listener
+    Discovery such as [MLD] or [MLDv2] protocols."
+
+    The bridge sends a General Query every 5 s, so a member shows up in
+    its group table within the 10 s.
+
+    :param node: product index
+    """
+    _skip_unless(True)
+    group = SOLICITED_NODES[node]
+    if not _wait_member(group, True, 10):
+        raise KnownBugError(f"no report for {group}")
 
 
 def _igmp_group_query(group: str) -> None:
