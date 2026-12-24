@@ -64,13 +64,6 @@ KVASER_SLEEP_BUG = (
     "FIFO are read after the next open"
 )
 
-QEMU_SJA1000_RTR_BUG = (
-    "QEMU hw/net/can/can_sja1000.c: frame2buff_pel() stores the data "
-    "bytes of a remote frame in the RX FIFO, but Release Receive Buffer "
-    "(can_sja_mem_write()) skips only its header, so every frame after a "
-    "remote frame with DLC > 0 is read at a wrong FIFO offset"
-)
-
 # (node, deadline) of cantl receivers started by the current test that may
 # still be running when it ends.
 

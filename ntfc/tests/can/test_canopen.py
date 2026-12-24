@@ -38,10 +38,6 @@ from typing import Iterator, List, Tuple
 
 import canopen
 import pytest
-from _can_common import (
-    QEMU_SJA1000_RTR_BUG,
-    kvaser_node,
-)
 from _canopen_common import (
     COB_HB,
     COB_SYNC,
@@ -519,19 +515,11 @@ def test_canopen_master_sdo_abort(bus: HostBus) -> None:
         del bus.net[SLAVE_ID]
 
 
-def test_canopen_node_to_node(
-    request: pytest.FixtureRequest, bus: HostBus
-) -> None:
+def test_canopen_node_to_node(bus: HostBus) -> None:
     """``comaster`` on node 0 drives ``coslave`` on node 1.
 
-    :param request: pytest request
     :param bus: host bus
     """
-    if kvaser_node(1):
-        request.applymarker(
-            pytest.mark.xfail(strict=True, reason=QEMU_SJA1000_RTR_BUG)
-        )
-
     mark = bus.log.mark()
     slave_out = start_app(1, "coslave", SLAVE_RUNNING)
     master_out = ""

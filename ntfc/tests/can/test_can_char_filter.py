@@ -19,10 +19,7 @@
 """CAN character driver: software RX FIFO filter (``canopt``).
 
 Runs on node 0 when it reaches the bus through ``/dev/can0`` (see
-``_can_common.can_endpoint()``); skipped on a SocketCAN node.  The tests
-send no remote frames, so that they also run on QEMU's SJA1000
-(``QEMU_SJA1000_RTR_BUG`` in ``_can_common``), in a session where nothing
-else is on the bus.
+``_can_common.can_endpoint()``); skipped on a SocketCAN node.
 """
 
 import re
