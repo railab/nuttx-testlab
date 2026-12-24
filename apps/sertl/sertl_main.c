@@ -966,6 +966,8 @@ static int sertl_pollwr(int fd, FAR const struct sertl_args_s *args)
   struct pollfd pfd;
   pthread_t thread;
   ssize_t written;
+  ssize_t more;
+  int fills = 0;
   int partial;
   int maxms;
   int ret;
@@ -979,6 +981,24 @@ static int sertl_pollwr(int fd, FAR const struct sertl_args_s *args)
 
   sertl_ready(args->dev);
   written = sertl_flood(fd, args->timeout, &maxms, &partial);
+
+  /* The other end may still take data after the first EAGAIN.  The line is
+   * full when nothing more fits after the idle time.
+   */
+
+  for (more = written; more > 0; written += more)
+    {
+      usleep(SERTL_IDLE_MS * 1000);
+      more = sertl_flood(fd, args->timeout, &maxms, &partial);
+      if (more < 0)
+        {
+          written = -1;
+          break;
+        }
+
+      fills++;
+    }
+
   if (written < 0 || sertl_set_nonblock(fd, false) < 0)
     {
       printf("sertl: FAIL pollwr flood errno=%d\n", errno);
@@ -1026,7 +1046,8 @@ static int sertl_pollwr(int fd, FAR const struct sertl_args_s *args)
       return EXIT_FAILURE;
     }
 
-  printf("sertl: PASS pollwr written=%zd ms=%d\n", written, ms);
+  printf("sertl: PASS pollwr written=%zd fills=%d ms=%d\n", written, fills,
+         ms);
   return EXIT_SUCCESS;
 }
 
