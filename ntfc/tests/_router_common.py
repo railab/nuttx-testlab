@@ -92,7 +92,10 @@ def configure() -> List[str]:
 
     Fails unless ``ifup`` succeeds, ``ifconfig`` shows the addresses,
     both interfaces have carrier within 10 s and the node then reaches
-    each host.  That ping resolves the host addresses: ``ifdown`` empties
+    each host.  QEMU's e1000 holds the received frames for 1 s after the
+    receiver is enabled (``e1000_flush_queue_timer()``), longer than the
+    ARP retries, so the ping is repeated until those 10 s are over.  It
+    resolves the host addresses: ``ifdown`` empties
     the ARP table, and a reply or a forwarded packet may be dropped while
     the node resolves its next hop (RFC 1122, 2.3.2.2: "The link layer
     SHOULD save (rather than discard) at least one (the latest) packet of
@@ -124,6 +127,11 @@ def configure() -> List[str]:
     for host in HOSTS:
         out = nsh(f"ping -c 1 {host}")
         found = PING_RE.search(out)
+        while (
+            found is None or found.groups() != ("1", "1")
+        ) and time.monotonic() < deadline:
+            out = nsh(f"ping -c 1 {host}")
+            found = PING_RE.search(out)
         assert found is not None and found.groups() == ("1", "1"), out
     return names
 
