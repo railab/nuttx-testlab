@@ -99,3 +99,7 @@ sessions:
   - name: "sim-partition"
     confpath: ntfc/configs/sim/partition/config.yaml
     testpath: ntfc/tests/partition
+  - name: "sim-aio"
+    confpath: ntfc/configs/sim/aio/config.yaml
+    testpath: ntfc/tests/aio
+    resources: [tl-br0]

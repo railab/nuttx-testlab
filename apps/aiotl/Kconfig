@@ -1,0 +1,29 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_AIOTL
+	tristate "aiotl: asynchronous I/O test tool"
+	default n
+	depends on FS_AIO && PIPES
+	---help---
+		Checks aio_read(), aio_write(), aio_fsync(), aio_suspend(),
+		aio_cancel() and lio_listio() on files, pipes, pseudo terminals
+		and sockets and prints a PASS/FAIL verdict line.
+
+if TESTLAB_AIOTL
+
+config TESTLAB_AIOTL_PROGNAME
+	string "Program name"
+	default "aiotl"
+
+config TESTLAB_AIOTL_PRIORITY
+	int "aiotl task priority"
+	default 100
+
+config TESTLAB_AIOTL_STACKSIZE
+	int "aiotl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif

@@ -4927,3 +4927,123 @@ Partition nodes:
      - ``auto auto`` takes the rest of the disk.
    * - ``test_mkmbr_bad_pairs``
      - Nine bad argument lists fail and leave the disk unchanged.
+
+
+``aio`` module
+--------------
+
+Source: ``ntfc/tests/aio/test_aio.py``. One node on bridge ``tl-br0`` runs
+``aiotl`` (``apps/aiotl``); files are on a tmpfs, the TCP peer is on the
+host. Expectations cite POSIX.1-2024. Sessions: ``sim-aio``, ``rv-virt-aio``
+(one CPU), ``qemu-armv8a-aio``, ``qemu-intel64-aio`` (SMP).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_aio_offsets``
+     - 4 threads write, then read, 128 interleaved 1 KiB blocks of one
+       file, 16 requests in flight, 8 rounds: every block at its offset.
+   * - ``test_aio_append``
+     - The same with 200-byte ``O_APPEND`` records: each record is in
+       the file once and in one piece.
+   * - ``test_aio_read_eof``
+     - Reads across, at and after the end of a file: 5, 0 and 0 bytes,
+       error status 0.
+   * - ``test_aio_pipe``
+     - A read of an empty pipe is ``EINPROGRESS`` until an
+       ``aio_write()`` feeds it; ``aio_offset`` is ignored.
+   * - ``test_aio_pty``
+     - The same on both sides of a raw pseudo terminal.
+   * - ``test_aio_write_epipe``
+     - Write to a pipe without a reader: ``aio_error()`` ``EPIPE``,
+       ``aio_return()`` -1.
+   * - ``test_aio_tcp_copy``
+     - 128 KiB of random data from the host to a file and back, all with
+       AIO: the host gets the same bytes.
+   * - ``test_aio_tcp_reset``
+     - The host resets the connection: the read in progress ends with
+       ``ECONNRESET``.
+   * - ``test_aio_fsync_order``
+     - 7 writes and ``aio_fsync()``, 100 rounds: no write is in progress
+       when ``aio_fsync()`` is done.
+   * - ``test_aio_fsync_pipe``
+     - ``aio_fsync()`` of a pipe: ``EINVAL``, from the call or as error
+       status.
+   * - ``test_aio_queue_full``
+     - ``CONFIG_FS_NAIOC`` + 4 reads of an empty pipe: each
+       ``aio_read()`` returns 0 or fails with ``EAGAIN`` before the pipe
+       has data.
+   * - ``test_aio_signal``
+     - ``SIGEV_SIGNAL`` on 6 writes: 6 signals, ``SI_ASYNCIO``, each
+       value once.
+   * - ``test_aio_signal_none``
+     - ``SIGEV_NONE``: no signal handler runs.
+   * - ``test_aio_thread``
+     - ``SIGEV_THREAD`` on 6 writes: one call each, with its value.
+   * - ``test_aio_thread_own``
+     - ``CONFIG_SCHED_LPNTHREADS`` + 1 notification functions run at the
+       same time.
+   * - ``test_aio_thread_reuse``
+     - 2000 writes with ``SIGEV_THREAD`` on one control block, submitted
+       as soon as the last one is done: 2000 calls.
+   * - ``test_lio_signal``
+     - ``LIO_NOWAIT`` with a signal, above and below the priority of the
+       workers: one signal per list, after its last request.
+   * - ``test_lio_signal_nop_last``
+     - The same with ``LIO_NOP`` as last element.
+   * - ``test_lio_signal_failed_request``
+     - The same with a read of a file open for writing only: ``EBADF``
+       for it, 0 for the others, one signal.
+   * - ``test_lio_thread``
+     - ``SIGEV_THREAD`` for a list that waits for a pipe: no call before
+       the data, one after it.
+   * - ``test_aio_suspend_completed``
+     - ``aio_suspend()`` with a completed request in the list returns 0
+       at once.
+   * - ``test_aio_suspend_other_request``
+     - Other requests complete during a 500 ms timeout: ``EAGAIN`` after
+       500 ms.
+   * - ``test_aio_suspend_signal``
+     - A signal ends ``aio_suspend()`` with ``EINTR``; the request
+       completes later.
+   * - ``test_aio_suspend_two_threads``
+     - Two threads wait for one request each: each returns within 2 s of
+       its completion, in both orders.
+   * - ``test_aio_suspend_loop``
+     - 1500 reads complete before, during and after the start of
+       ``aio_suspend()``: it returns 0 every time.
+   * - ``test_lio_wait_failed_request``
+     - ``LIO_WAIT`` with a request that fails: ``EIO``, the others are
+       done.
+   * - ``test_lio_wait_signal``
+     - A signal ends ``LIO_WAIT`` with ``EINTR``; the requests complete
+       later.
+   * - ``test_lio_too_many``
+     - ``AIO_LISTIO_MAX`` + 1 elements: ``EINVAL`` and nothing written;
+       ``AIO_LISTIO_MAX`` are accepted.
+   * - ``test_aio_cancel_blocked``
+     - Cancel one of 7 reads of an empty pipe, then all: return values,
+       error states and signals agree, the other reads get their data, a
+       read of another pipe is not touched.
+   * - ``test_aio_cancel_list``
+     - A list with canceled requests: one list signal, after the last
+       request is done.
+   * - ``test_aio_cancel_other_task``
+     - Another task cancels everything on its descriptor of the same
+       number: ``AIO_ALLDONE``, no request of the first task is
+       canceled.
+   * - ``test_aio_close_file``
+     - ``close()`` with 8 writes in progress, the descriptor number used
+       again: each write is complete in its file or ``ECANCELED``.
+   * - ``test_aio_close_pipe``
+     - ``close()`` with a read in progress: ``ECANCELED``, or the read
+       gets the data written later.
+   * - ``test_aio_exit``
+     - 20 tasks end with 8 writes in progress: every block complete or
+       absent, 8 new requests can be queued.
+   * - ``test_aio_exit_blocked``
+     - A task ends with reads of an empty pipe in progress: it is gone
+       within 10 s of the data.

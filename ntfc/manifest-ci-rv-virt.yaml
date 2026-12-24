@@ -119,3 +119,7 @@ sessions:
   - name: "rv-virt-partition"
     confpath: ntfc/configs/rv-virt/partition/config.yaml
     testpath: ntfc/tests/partition
+  - name: "rv-virt-aio"
+    confpath: ntfc/configs/rv-virt/aio/config.yaml
+    testpath: ntfc/tests/aio
+    resources: [tl-br0]

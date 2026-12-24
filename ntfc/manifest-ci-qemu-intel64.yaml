@@ -171,3 +171,7 @@ sessions:
   - name: "qemu-intel64-partition"
     confpath: ntfc/configs/qemu-intel64/partition/config.yaml
     testpath: ntfc/tests/partition
+  - name: "qemu-intel64-aio"
+    confpath: ntfc/configs/qemu-intel64/aio/config.yaml
+    testpath: ntfc/tests/aio
+    resources: [tl-br0]

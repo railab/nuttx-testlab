@@ -162,3 +162,7 @@ sessions:
   - name: "qemu-armv8a-partition"
     confpath: ntfc/configs/qemu-armv8a/partition/config.yaml
     testpath: ntfc/tests/partition
+  - name: "qemu-armv8a-aio"
+    confpath: ntfc/configs/qemu-armv8a/aio/config.yaml
+    testpath: ntfc/tests/aio
+    resources: [tl-br0]

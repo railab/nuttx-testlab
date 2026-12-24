@@ -87,6 +87,19 @@ are served by the host DNS server of ``ntfc/tests/_host_services.py``
 (``delays`` holds back the answer of a name). The ``gai`` defconfigs
 have the DNS cache off and a 10 s DNS receive timeout.
 
+``apps/aiotl``
+~~~~~~~~~~~~~~
+
+``aiotl`` (``CONFIG_TESTLAB_AIOTL``, ``depends on FS_AIO && PIPES``)
+checks POSIX asynchronous I/O on files, pipes, pseudo terminals and TCP
+sockets; one case per run::
+
+   aiotl <case>
+   aiotl tcp_copy|tcp_reset <address> <port>
+
+Verdict: ``aiotl: PASS <case>`` or ``aiotl: FAIL <reason>``. Files are
+``/tl/aiotl.dat`` and ``/tl/aiotl2.dat``.
+
 ``apps/nettl``
 ~~~~~~~~~~~~~~
 
