@@ -109,3 +109,7 @@ sessions:
   - name: "sim-fs-misc"
     confpath: ntfc/configs/sim/fs-misc/config.yaml
     testpath: ntfc/tests/fsmisc
+  - name: "sim-ppp"
+    confpath: ntfc/configs/sim/ppp/config.yaml
+    testpath: ntfc/tests/ppp
+    resources: [ttyTL0]

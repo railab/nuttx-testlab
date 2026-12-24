@@ -5310,6 +5310,171 @@ Source: ``ntfc/tests/aio/test_aio.py``. One node on bridge ``tl-br0`` runs
 host. Expectations cite POSIX.1-2024. Sessions: ``sim-aio``, ``rv-virt-aio``
 (one CPU), ``qemu-armv8a-aio``, ``qemu-intel64-aio`` (SMP).
 
+
+``ppp`` module
+--------------
+
+Source: ``ntfc/tests/ppp``. The PPP client (``netutils/pppd``) and chat
+scripts (``netutils/chat``) run by ``ppptl`` (``apps/ppptl``) on the node
+end of the serial line, the host is the PPP peer or the modem (see
+``PPP link (ppp)`` in ``Documentation/architecture.rst``). Sessions:
+``sim-ppp``, ``rv-virt-ppp``, ``qemu-armv8a-ppp``, ``qemu-intel64-ppp``.
+
+``ntfc/tests/ppp/test_ppp_link.py``: framing (RFC 1662), LCP (RFC 1661), IPCP (RFC 1332)
+and PAP (RFC 1334).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_lcp_configure_request``
+     - The node sends a Configure-Request with address and control field
+       and every control character escaped, and repeats it unchanged
+       while unanswered.
+   * - ``test_lcp_configure_ack``
+     - No options, MRU, ACCM, Magic-Number, PFC and ACFC, PAP and all of
+       them get a Configure-Ack with the same Identifier and options.
+   * - ``test_lcp_configure_reject``
+     - Unknown options (alone, between known ones, two) get a
+       Configure-Reject with exactly these; the next request is
+       acknowledged.
+   * - ``test_lcp_configure_nak``
+     - CHAP gets a Configure-Nak that asks for PAP, which is then
+       acknowledged.
+   * - ``test_lcp_accm_partial``
+     - An ACCM of XON and XOFF is acknowledged, or the value of the
+       Configure-Nak is.
+   * - ``test_lcp_ack_wrong_identifier``
+     - A Configure-Ack with another Identifier is ignored.
+   * - ``test_lcp_ack_wrong_options``
+     - A Configure-Ack with other options is ignored.
+   * - ``test_lcp_nak_received``
+     - The request after a Configure-Nak has a new Identifier; LCP opens.
+   * - ``test_lcp_reject_received``
+     - A rejected option is missing in the next request.
+   * - ``test_lcp_renegotiation``
+     - A Configure-Request on an open link gets a Configure-Ack and a
+       Configure-Request.
+   * - ``test_lcp_invalid_length``
+     - A packet with Length 0, 3 or beyond its end gets no answer; the
+       next request is acknowledged.
+   * - ``test_lcp_invalid_option_length``
+     - The same for an option with Length 0 or beyond the end (Length 0
+       may be answered).
+   * - ``test_lcp_padding``
+     - Octets after the Length are ignored.
+   * - ``test_lcp_terminate_request``
+     - Terminate-Request gets a Terminate-Ack with its Identifier.
+   * - ``test_lcp_code_reject``
+     - An unknown Code gets a Code-Reject with the packet.
+   * - ``test_lcp_protocol_reject``
+     - A packet of an unsupported protocol gets a Protocol-Reject with
+       the protocol and the packet.
+   * - ``test_lcp_protocol_reject_identifier``
+     - Two Protocol-Rejects have different Identifiers.
+   * - ``test_lcp_protocol_reject_not_opened``
+     - Before LCP is opened there is no Protocol-Reject.
+   * - ``test_lcp_echo_reply``
+     - Echo-Request with 0, 1, 256 and 768 octets gets an Echo-Reply with
+       the same Identifier and data and Magic-Number 0.
+   * - ``test_lcp_echo_not_opened``
+     - Before LCP is opened there is no Echo-Reply.
+   * - ``test_lcp_echo_request``
+     - The Echo-Requests of the node have Magic-Number 0 and a new
+       Identifier after each reply.
+   * - ``test_lcp_discard_request``
+     - Discard-Request gets no answer.
+   * - ``test_lcp_full_mru``
+     - An Echo-Request of 1500 octets is answered.
+   * - ``test_lcp_framing_after_options``
+     - With ACCM 0, PFC and ACFC negotiated a Terminate-Ack still has the
+       default framing.
+   * - ``test_frame_bad_fcs``
+     - Frames with a wrong FCS or a changed octet are ignored, the next
+       one is answered.
+   * - ``test_frame_escaped_octets``
+     - A frame with every octet escaped that may be is understood.
+   * - ``test_frame_inserted_control``
+     - XOFF and XON inserted into a frame are removed.
+   * - ``test_frame_abort``
+     - A frame that ends with the escape octet is ignored.
+   * - ``test_frame_shared_flag``
+     - Five frames with one flag between them are all answered.
+   * - ``test_frame_short``
+     - After a frame of only an FCS, or address, control and FCS, the
+       node still answers.
+   * - ``test_frame_header_octets``
+     - After a frame of only 0xff and 0x03 octets with a good FCS the node still answers.
+   * - ``test_ipcp_address``
+     - The node asks for 0.0.0.0, then for the address of the
+       Configure-Nak; ``ifconfig`` shows it and the address of the peer.
+   * - ``test_ipcp_configure_reject``
+     - Van Jacobson compression and DNS options get a Configure-Reject
+       with exactly these.
+   * - ``test_ipcp_ack_wrong_identifier``
+     - A Configure-Ack with another Identifier is ignored.
+   * - ``test_ipcp_reject_received``
+     - A rejected IP-Address is missing in the next request.
+   * - ``test_ipcp_terminate_request``
+     - IPCP Terminate-Request gets a Terminate-Ack.
+   * - ``test_ipcp_code_reject``
+     - An unknown IPCP Code gets a Code-Reject with the packet.
+   * - ``test_ipcp_before_lcp``
+     - IPCP gets no answer before LCP is opened.
+   * - ``test_pap_accepted``
+     - The node sends its name and password, and starts IPCP after an
+       Authenticate-Ack with a message of 0, 7 or 255 octets.
+   * - ``test_pap_repeated``
+     - An unanswered Authenticate-Request is repeated.
+   * - ``test_pap_identifier``
+     - Two Authenticate-Requests have different Identifiers.
+   * - ``test_pap_refused``
+     - After an Authenticate-Nak there is no IPCP; the node negotiates
+       again and the link opens once accepted.
+   * - ``test_pap_ipcp_before_auth``
+     - IPCP gets no answer during authentication.
+
+``ntfc/tests/ppp/test_ppp_ip.py``: IPv4 over the link.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_ppp_ping``
+     - ICMP echo of 1, 56 and 268 octets in both directions, one datagram
+       per frame.
+   * - ``test_ppp_tcp``
+     - ``nettl`` TCP echo of 16 KiB, each side as the client, with
+       default framing and with ACCM 0, PFC and ACFC.
+   * - ``test_ppp_udp``
+     - ``nettl`` UDP echo of 40 datagrams of 200 octets, as above.
+   * - ``test_ppp_mru``
+     - With MRU 128 no datagram of the node is longer.
+   * - ``test_ppp_tcp_line_errors``
+     - TCP echo is intact while every tenth datagram to the node is
+       corrupted.
+   * - ``test_ppp_peer_terminates``
+     - After Terminate-Request the node acknowledges and opens a new
+       link; ping works.
+   * - ``test_ppp_peer_restarts``
+     - The link comes back within 120 s after the peer lost its state.
+   * - ``test_ppp_line_loss``
+     - The link comes back within 180 s after the line was dead.
+   * - ``test_ppp_pap_traffic``
+     - TCP echo on a link opened with PAP.
+   * - ``test_ppp_scripts``
+     - The disconnect and the connect script run before LCP, again after
+       the peer closed the link.
+   * - ``test_ppp_connect_script_retried``
+     - A connect script that failed is run again; the link opens.
+
+``ntfc/tests/ppp/test_ppp_chat.py``: chat scripts, language of chat(8) of the ppp
+package.
+
 .. list-table::
    :header-rows: 1
    :widths: 30 70
@@ -5420,3 +5585,29 @@ host. Expectations cite POSIX.1-2024. Sessions: ``sim-aio``, ``rv-virt-aio``
    * - ``test_aio_exit_blocked``
      - A task ends with reads of an empty pipe in progress: it is gone
        within 10 s of the data.
+
+
+   * - ``test_chat_dialog``
+     - Each string is sent, with a carriage return, after the expected
+       one arrived.
+   * - ``test_chat_timeout``
+     - Without the expected string the script fails after the time limit
+       and sends no more.
+   * - ``test_chat_timeout_keyword``
+     - ``TIMEOUT`` replaces the default time limit.
+   * - ``test_chat_timeout_zero``
+     - After ``TIMEOUT 0`` the script still waits for the expected string.
+   * - ``test_chat_match``
+     - The expected string is found on its own line, inside other text
+       and after a partial match.
+   * - ``test_chat_no_terminator``
+     - ``\c`` suppresses the line terminator, in the last and in another
+       string.
+   * - ``test_chat_quotes_and_escapes``
+     - Quoted spaces, ``\\``, ``\r`` and ``\n`` are sent and expected.
+   * - ``test_chat_echo``
+     - ``ECHO ON`` shows the output of the modem, ``ECHO OFF`` does not.
+   * - ``test_chat_say``
+     - ``SAY`` prints on the console and sends nothing.
+   * - ``test_chat_abort``
+     - An ``ABORT`` string ends the script before the time limit.

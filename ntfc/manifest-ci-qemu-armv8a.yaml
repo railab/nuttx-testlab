@@ -172,3 +172,7 @@ sessions:
   - name: "qemu-armv8a-fs-misc"
     confpath: ntfc/configs/qemu-armv8a/fs-misc/config.yaml
     testpath: ntfc/tests/fsmisc
+  - name: "qemu-armv8a-ppp"
+    confpath: ntfc/configs/qemu-armv8a/ppp/config.yaml
+    testpath: ntfc/tests/ppp
+    resources: [ttyTL0]

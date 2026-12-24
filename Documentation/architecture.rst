@@ -705,6 +705,23 @@ queries interface addresses::
   first 64 bytes>`` per port; ``gsmtl: FAIL ...`` on an open error or
   after 120 s without events.
 
+``apps/ppptl``
+~~~~~~~~~~~~~~
+
+``ppptl`` (``CONFIG_TESTLAB_PPPTL``) runs the PPP client or a chat
+script on a serial device::
+
+   ppptl pppd [-u user] [-p password] [-c hex] [-d hex] <dev>
+   ppptl chat [-t sec] [-e] <dev> <hex>
+
+- Scripts are given in hexadecimal (two digits per character), ``-`` is
+  the empty script. ``-c`` / ``-d``: connect and disconnect script.
+- ``pppd``: prints ``ppptl: ready pid=<pid> dev=<dev>`` and runs
+  ``pppd()`` until ``SIGTERM``.
+- ``chat``: ``-t`` default time limit (5 s), ``-e`` start with echo on.
+- Verdict: ``ppptl: PASS pppd stopped`` or ``ppptl: FAIL pppd ret=<n>
+  errno=<n>``; ``ppptl: PASS|FAIL chat ret=<n> ms=<duration>``.
+
 ``apps/usbtl``
 ~~~~~~~~~~~~~~
 
@@ -1301,6 +1318,18 @@ target, ``/dev/ttyTL1`` by the tests.
 
 Defconfigs: ``boards/<arch>/<chip>/<board>/configs/modbus-rtu``. The
 line runs without parity: Linux pseudoterminals reject ``PARENB``.
+
+PPP link (ppp)
+--------------
+
+``ppptl pppd`` holds the node end of the serial line of `Host serial line
+(modbus-rtu)`_. The host end is a PPP peer written in Python
+(``ntfc/tests/_ppp_peer.py``: framing, LCP, IPCP, PAP); it passes the
+datagrams to the host's IP stack through the TUN interface ``tl-ppp0``
+that ``testenv/ppp.sh {start|stop|status}`` creates. Host 10.64.64.1,
+node 10.64.64.2, MTU 296 (``NET_TUN_PKTSIZE``).
+
+Defconfigs: ``boards/<arch>/<chip>/<board>/configs/ppp``.
 
 Host share (v9fs)
 -----------------

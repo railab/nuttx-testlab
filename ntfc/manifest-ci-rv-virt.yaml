@@ -129,3 +129,7 @@ sessions:
   - name: "rv-virt-fs-misc"
     confpath: ntfc/configs/rv-virt/fs-misc/config.yaml
     testpath: ntfc/tests/fsmisc
+  - name: "rv-virt-ppp"
+    confpath: ntfc/configs/rv-virt/ppp/config.yaml
+    testpath: ntfc/tests/ppp
+    resources: [ttyTL0]

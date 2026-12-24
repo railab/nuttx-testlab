@@ -1,0 +1,31 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_PPPTL
+	tristate "ppptl: PPP client and chat script test tool"
+	default n
+	depends on NETUTILS_PPPD && CANCELLATION_POINTS
+	---help---
+		Runs the PPP client pppd() or one chat() script on a serial
+		device given on the command line.
+
+if TESTLAB_PPPTL
+
+config TESTLAB_PPPTL_PROGNAME
+	string "Program name"
+	default "ppptl"
+
+config TESTLAB_PPPTL_PRIORITY
+	int "ppptl task priority"
+	default 90
+	---help---
+		Below the shell, so that the shell can end a ppptl that never
+		sleeps.
+
+config TESTLAB_PPPTL_STACKSIZE
+	int "ppptl stack size"
+	default 16384
+
+endif

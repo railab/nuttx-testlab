@@ -185,3 +185,7 @@ sessions:
   - name: "qemu-intel64-fs-misc"
     confpath: ntfc/configs/qemu-intel64/fs-misc/config.yaml
     testpath: ntfc/tests/fsmisc
+  - name: "qemu-intel64-ppp"
+    confpath: ntfc/configs/qemu-intel64/ppp/config.yaml
+    testpath: ntfc/tests/ppp
+    resources: [ttyTL0]
