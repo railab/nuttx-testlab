@@ -43,6 +43,10 @@
 
 #define CANOPT_KICK_ID       0x7fd
 
+/* Frame sent by the host for cfifofilt to end the frames queued before */
+
+#define CANOPT_SYNC_ID       0x7fc
+
 #define CANOPT_MAX_FILTERS   8
 #define CANOPT_IDS_LEN       400
 
@@ -77,6 +81,7 @@ struct canopt_args_s
   int      loopback;          /* -l: CAN_RAW_LOOPBACK value */
   int      recv_own;          /* -o: CAN_RAW_RECV_OWN_MSGS value */
   int      timeout;           /* -t: timeout in seconds */
+  int      extid;             /* -E: match EXTID 0 or 1, -1 = any */
 };
 
 /* Timestamp modes (-m) */

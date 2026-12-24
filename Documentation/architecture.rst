@@ -1079,7 +1079,9 @@ sessions: ``<target>-smoke`` (``ntfc/tests/smoke``),
 ``<target>-ip-pair-knsh``, a kernel build of the ``ip-pair`` nodes. ``sim`` and
 ``qemu-intel64`` also have ``<target>-can-bus`` and ``<target>-can-char``
 (``ntfc/tests/can``, ``resources: [can0]``, see `Host SocketCAN bus
-(can-bus)`_). All QEMU targets also have ``<target>-v9fs``, and all but
+(can-bus)`_); ``qemu-intel64-can-char-kvaser`` runs
+``test_can_char_filter.py`` on a single Kvaser node. All QEMU targets
+also have ``<target>-v9fs``, and all but
 ``rv-virt`` have ``<target>-v9fs-knsh`` (``ntfc/tests/fs``, see `Host
 share (v9fs)`_). ``qemu-armv8a`` and ``qemu-intel64`` also have
 ``<target>-sqlite`` and ``qemu-armv8a`` has ``qemu-armv8a-sqlite-knsh``
@@ -1222,12 +1224,12 @@ and role come from the ``conode`` command line.
      - as ``qemu-intel64``, ``ctucan_pci`` on both nodes; GICv2
        (``ARM64_GIC_VERSION=2``, ``gic-version=2``) for PCI INTx
 
-The ``qemu-intel64`` CAN and ip-pair nodes run
+The ``qemu-intel64`` CAN, ip-pair and router nodes run
 ``-cpu host,+invtsc,vmware-cpuid-freq=on`` with
 ``ARCH_INTEL64_CORE_FREQ_KHZ=0`` and ``ARCH_INTEL64_TSC_FREQ_VMWARE``:
 NuttX reads the TSC frequency from CPUID ``0x40000010`` instead of
 assuming one, so its clock keeps real time (CANopen heartbeat and SYNC
-periods, ARP request intervals).
+periods, ARP request intervals, ``iptables`` rate limits).
 
 Host CAN gateway buses (can-gw)
 -------------------------------

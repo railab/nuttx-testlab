@@ -1770,6 +1770,26 @@ Source: ``ntfc/tests/can/test_can_char.py``. ``canopt`` on
      - ``CANIOC_RTR`` returns the 8-byte reply a host responder sends to
        the remote request.
 
+FIFO filter: ``ntfc/tests/can/test_can_char_filter.py``, same node.
+``/dev/can0`` is opened twice; descriptor A gets the filter, B none.
+Sessions: as above and ``qemu-intel64-can-char-kvaser`` (one node with
+``kvaser_pci``).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_can_char_fifo_filter``
+     - ``CANIOC_SET_FIFO_FILTER`` id 0x120, id_mask 0x7F0;
+       ``CANIOC_GET_FIFO_FILTER`` returns it. Of host frames 0x100,
+       0x125, 0x12F, 0x130, A reads 0x125 and 0x12F, B all four.
+   * - ``test_can_char_fifo_filter_extid``
+     - As above with id 0x125, id_mask 0x1FFFFFFF, extid 1, extid_mask
+       1: of 0x125 standard, 0x125 extended and 0x10000125 extended, A
+       reads only 0x125 extended, B all three.
+
 
 ``cangw`` CAN gateway
 ---------------------
@@ -4248,6 +4268,15 @@ high-priority work queue threads).
        ``iptables -A INPUT -p tcp --syn --dport <port> -j DROP``: a new
        connect() times out, the open connection still echoes; after
        ``-D`` a new connection echoes.
+   * - ``test_filter_limit``
+     - Variants: limit in ``/second``, in ``/minute``, default burst.
+       ``iptables -A INPUT -p icmp --icmp-type 8 -m limit ...
+       -j ACCEPT``, then a DROP rule: which of 200 echo requests sent
+       20 ms apart are answered fits the rule's token bucket. The bounds
+       come from the send and reply times of each request on host A.
+   * - ``test_filter_limit_recharge``
+     - Limit 5/second, burst 5: after the bucket was emptied and left
+       idle for 3 s, 50 requests sent at once fit a full bucket of 5.
    * - ``test_router_duplex``
      - With MASQUERADE, three rounds: A runs an iperf2 client sending
        to B and one receiving from B (``-R``), 4 streams each, at the

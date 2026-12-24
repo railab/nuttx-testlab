@@ -50,8 +50,9 @@ static void canopt_usage(FAR const char *progname)
           "SocketCAN checks: sockopt optbits rcvbuf rcvtimeo rx tx fdrx\n"
           "  legacy ts loopback poll hup name conns sndbuf proto\n"
           "Character driver checks: crx ctx cioctl calign cnonblock\n"
-          "  coverflow cfionread ciflush crtr\n"
-          "  -F id/mask  CAN_RAW_FILTER entry, hex (repeatable)\n"
+          "  coverflow cfionread ciflush crtr cfifofilt\n"
+          "  -F id/mask  CAN_RAW_FILTER entry or FIFO filter, hex\n"
+          "  -E 0|1      FIFO filter: match EXTID\n"
           "  -Z          empty CAN_RAW_FILTER list\n"
           "  -M          CONFIG_NET_CAN_RAW_FILTER_MAX filters\n"
           "  -f          CAN FD socket\n"
@@ -142,7 +143,7 @@ static bool canopt_parse_opts(int argc, FAR char *argv[],
 {
   int opt;
 
-  while ((opt = getopt(argc, argv, "F:ZMfqm:n:g:l:o:t:")) != ERROR)
+  while ((opt = getopt(argc, argv, "F:E:ZMfqm:n:g:l:o:t:")) != ERROR)
     {
       bool ok = true;
 
@@ -150,6 +151,9 @@ static bool canopt_parse_opts(int argc, FAR char *argv[],
         {
           case 'F':
             ok = canopt_parse_filter(optarg, args);
+            break;
+          case 'E':
+            ok = canopt_parse_int(optarg, 0, 1, &args->extid);
             break;
           case 'Z':
             args->nofilter = true;
@@ -215,6 +219,7 @@ int main(int argc, FAR char *argv[])
   args.mode     = CANOPT_TS_US;
   args.count    = CANOPT_COUNT_DEFAULT;
   args.timeout  = CANOPT_TIMEOUT_DEFAULT;
+  args.extid    = -1;
 
   /* Options follow the check and endpoint: argv[2] acts as argv[0] */
 

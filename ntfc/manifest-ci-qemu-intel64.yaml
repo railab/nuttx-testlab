@@ -178,3 +178,7 @@ sessions:
   - name: "qemu-intel64-flashfs"
     confpath: ntfc/configs/qemu-intel64/flashfs/config.yaml
     testpath: ntfc/tests/fs/test_fs_flashfs.py
+  - name: "qemu-intel64-can-char-kvaser"
+    confpath: ntfc/configs/qemu-intel64/can-char-kvaser/config.yaml
+    testpath: ntfc/tests/can/test_can_char_filter.py
+    resources: [can0]

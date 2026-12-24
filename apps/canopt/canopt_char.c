@@ -54,6 +54,8 @@
 #define CANOPT_RXBUF        (8 * sizeof(struct can_msg_s))
 #define CANOPT_ALIGN_MSGS   6
 #define CANOPT_WAIT_MS      10
+#define CANOPT_SEEN_MARKER  1
+#define CANOPT_SEEN_SYNC    2
 
 /****************************************************************************
  * Private Types
@@ -890,6 +892,216 @@ static int canopt_crtr(FAR struct canopt_args_s *args)
 }
 
 /****************************************************************************
+ * Name: canopt_cfifofilt
+ *
+ * Description:
+ *   CANIOC_SET/GET_FIFO_FILTER: descriptor A gets the -F id/mask filter
+ *   (and -E extid), descriptor B stays unfiltered.  GET on A returns what
+ *   was set.  After "ready" the host sends a sync frame; what both
+ *   descriptors got up to it is dropped and "canopt: synced" printed.
+ *   Both then read until B sees the host's end marker; the verdict lists
+ *   the IDs (with CAN_EFF_FLAG) each descriptor received, without the
+ *   marker.
+ *
+ ****************************************************************************/
+
+#ifdef CANIOC_SET_FIFO_FILTER
+static bool canopt_filter_eq(FAR const struct can_filter_s *a,
+                             FAR const struct can_filter_s *b)
+{
+  return a->id == b->id && a->id_mask == b->id_mask &&
+         a->rtr == b->rtr && a->rtr_mask == b->rtr_mask &&
+#ifdef CONFIG_CAN_ERRORS
+         a->error == b->error && a->error_mask == b->error_mask &&
+#endif
+#ifdef CONFIG_CAN_EXTID
+         a->extid == b->extid && a->extid_mask == b->extid_mask &&
+#endif
+#ifdef CONFIG_CAN_FD
+         a->edl == b->edl && a->edl_mask == b->edl_mask &&
+         a->brs == b->brs && a->brs_mask == b->brs_mask &&
+         a->esi == b->esi && a->esi_mask == b->esi_mask &&
+#endif
+         a->tcf == b->tcf && a->tcf_mask == b->tcf_mask;
+}
+
+/* Read what is queued on fd; add the IDs of data messages to ids.
+ * Returns -1 on a read error, else CANOPT_SEEN_* flags for the end
+ * marker and the sync frame.
+ */
+
+static int canopt_cfifo_drain(int fd, FAR char *ids)
+{
+  uint8_t buf[CANOPT_RXBUF];
+  struct can_msg_s msg;
+  int seen = 0;
+  ssize_t nbytes;
+  ssize_t off;
+  uint32_t id;
+
+  while ((nbytes = read(fd, buf, sizeof(buf))) > 0)
+    {
+      off = 0;
+      while (off + (ssize_t)CAN_MSGLEN(0) <= nbytes)
+        {
+          memcpy(&msg, buf + off, MIN(sizeof(msg), (size_t)(nbytes - off)));
+          off += CAN_MSGLEN(can_dlc2bytes(msg.cm_hdr.ch_dlc));
+
+#ifdef CONFIG_CAN_ERRORS
+          if (msg.cm_hdr.ch_error)
+            {
+              continue;
+            }
+#endif
+
+          id = canopt_msg_id(&msg);
+          if (id == CANOPT_MARKER_ID)
+            {
+              seen |= CANOPT_SEEN_MARKER;
+            }
+          else if (id == CANOPT_SYNC_ID)
+            {
+              seen |= CANOPT_SEEN_SYNC;
+            }
+          else
+            {
+              canopt_ids_add(ids, id);
+            }
+        }
+    }
+
+  if (nbytes < 0 && errno != EAGAIN)
+    {
+      return -1;
+    }
+
+  return seen;
+}
+
+static int canopt_cfifofilt(FAR struct canopt_args_s *args)
+{
+  FAR const char *cmd = args->cmd;
+  char ida[CANOPT_IDS_LEN];
+  char idb[CANOPT_IDS_LEN];
+  struct can_filter_s set;
+  struct can_filter_s get;
+  struct timespec start;
+  struct pollfd pfd;
+  int marker = 0;
+  int fa;
+  int fb;
+
+  if (args->nfilters != 1)
+    {
+      return canopt_cfail(cmd, "need-one-F");
+    }
+
+  memset(&set, 0, sizeof(set));
+  set.id      = args->filt_id[0];
+  set.id_mask = args->filt_mask[0];
+  if (args->extid >= 0)
+    {
+#ifdef CONFIG_CAN_EXTID
+      set.extid      = args->extid;
+      set.extid_mask = 1;
+#else
+      return canopt_cfail(cmd, "no-extid");
+#endif
+    }
+
+  fa = open(args->endpoint, O_RDWR | O_NONBLOCK);
+  fb = open(args->endpoint, O_RDWR | O_NONBLOCK);
+  if (fa < 0 || fb < 0)
+    {
+      return canopt_cfail(cmd, "open");
+    }
+
+  if (ioctl(fa, CANIOC_SET_FIFO_FILTER, (unsigned long)&set) < 0)
+    {
+      return canopt_cfail(cmd, "set");
+    }
+
+  memset(&get, 0xff, sizeof(get));
+  if (ioctl(fa, CANIOC_GET_FIFO_FILTER, (unsigned long)&get) < 0)
+    {
+      return canopt_cfail(cmd, "get");
+    }
+
+  if (!canopt_filter_eq(&set, &get))
+    {
+      printf("canopt: FAIL %s get-differs id=%" PRIx32 " mask=%" PRIx32
+             "\n", cmd, (uint32_t)get.id, (uint32_t)get.id_mask);
+      return EXIT_FAILURE;
+    }
+
+  /* Sync with the host: a driver may hand over frames it took from the
+   * bus while the device was closed together with the first new frame.
+   * Everything up to the host's sync frame is dropped on both
+   * descriptors, then the host is told to send.
+   */
+
+  canopt_ready();
+  clock_gettime(CLOCK_MONOTONIC, &start);
+
+  pfd.fd     = fb;
+  pfd.events = POLLIN;
+
+  while ((marker & CANOPT_SEEN_SYNC) == 0 &&
+         poll(&pfd, 1, canopt_remain_ms(&start, args->timeout)) > 0)
+    {
+      ida[0] = '\0';
+      marker = canopt_cfifo_drain(fb, ida);
+      if (marker < 0)
+        {
+          break;
+        }
+    }
+
+  ida[0] = '\0';
+  idb[0] = '\0';
+  if (marker < 0 || (marker & CANOPT_SEEN_SYNC) == 0 ||
+      canopt_cfifo_drain(fa, ida) < 0)
+    {
+      return canopt_cfail(cmd, "sync");
+    }
+
+  ida[0] = '\0';
+  marker = 0;
+  printf("canopt: synced\n");
+  fflush(stdout);
+  clock_gettime(CLOCK_MONOTONIC, &start);
+
+  pfd.fd     = fb;
+  pfd.events = POLLIN;
+
+  while (marker == 0 &&
+         poll(&pfd, 1, canopt_remain_ms(&start, args->timeout)) > 0)
+    {
+      marker = canopt_cfifo_drain(fb, idb);
+    }
+
+  /* can_receive() fills every reader's FIFO in one pass: once B has the
+   * marker, A has all it will get.
+   */
+
+  if (marker == CANOPT_SEEN_MARKER && canopt_cfifo_drain(fa, ida) < 0)
+    {
+      marker = -1;
+    }
+
+  marker = marker == CANOPT_SEEN_MARKER;
+
+  close(fa);
+  close(fb);
+
+  printf("canopt: %s cfifofilt marker=%d a=%s b=%s\n",
+         marker == 1 ? "PASS" : "FAIL", marker,
+         ida[0] != '\0' ? ida : "-", idb[0] != '\0' ? idb : "-");
+  return marker == 1 ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+#endif
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -935,6 +1147,12 @@ int canopt_char_main(FAR struct canopt_args_s *args)
     {
       return canopt_crtr(args);
     }
+#ifdef CANIOC_SET_FIFO_FILTER
+  else if (strcmp(cmd, "cfifofilt") == 0)
+    {
+      return canopt_cfifofilt(args);
+    }
+#endif
 
   printf("canopt: FAIL %s unknown character driver check\n", cmd);
   return EXIT_FAILURE;
