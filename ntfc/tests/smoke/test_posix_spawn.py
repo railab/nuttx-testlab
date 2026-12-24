@@ -43,6 +43,10 @@ SETSIGDEF_BUG = (
     "returns ENOSYS and posix_spawn() (sched/task/task_spawnparms.c:145 "
     "spawn_execattrs()) does not handle POSIX_SPAWN_SETSIGDEF"
 )
+SETSCHEDULER_BUG = (
+    "include/spawn.h:63: POSIX_SPAWN_SETSCHEDULER is not defined with "
+    "RR_INTERVAL=0 and no SCHED_SPORADIC"
+)
 
 
 def test_spawn_addopen() -> None:
@@ -122,7 +126,7 @@ def test_spawn_setsigdef() -> None:
     posixtl_pass("spawn_sigdef")
 
 
-def test_spawn_sched() -> None:
+def test_spawn_sched(request: pytest.FixtureRequest) -> None:
     """POSIX_SPAWN_SETSCHEDPARAM / SETSCHEDULER set priority and policy.
 
     SETSCHEDPARAM alone: "the scheduling policy of the calling process
@@ -131,7 +135,14 @@ def test_spawn_sched() -> None:
     specified in the spawn-schedpolicy attribute ... and the scheduling
     parameters specified in the spawn-schedparam attribute" (the other
     of SCHED_FIFO/SCHED_RR, priority - 20).
+
+    :param request: pytest request
     """
+    conf = pytest.products[0].core(0).conf
+    if not int(conf.kv_check("CONFIG_RR_INTERVAL") or 0):
+        request.applymarker(
+            pytest.mark.xfail(strict=True, reason=SETSCHEDULER_BUG)
+        )
     posixtl_pass("spawn_sched")
 
 

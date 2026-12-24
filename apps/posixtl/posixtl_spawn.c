@@ -357,10 +357,12 @@ static bool posixtl_spawn_sched_one(FAR const char *what, short flags,
       ret = posix_spawnattr_setschedparam(&attr, &param);
     }
 
+#ifdef POSIX_SPAWN_SETSCHEDULER
   if (ret == 0 && (flags & POSIX_SPAWN_SETSCHEDULER) != 0)
     {
       ret = posix_spawnattr_setschedpolicy(&attr, policy);
     }
+#endif
 
   if (ret != 0)
     {
@@ -720,11 +722,15 @@ bool posixtl_spawn_sigign(void)
  * of the POSIX_SPAWN_SETSCHEDPARAM flag), the new process image shall
  * initially have the scheduling policy specified in the spawn-schedpolicy
  * attribute ... and the scheduling parameters specified in the
- * spawn-schedparam attribute of the same object."
+ * spawn-schedparam attribute of the same object."  <spawn.h> shall define
+ * both flags.
  */
 
 bool posixtl_spawn_sched(void)
 {
+#ifndef POSIX_SPAWN_SETSCHEDULER
+  return posixtl_fail("POSIX_SPAWN_SETSCHEDULER is not defined");
+#else
   struct sched_param param;
   int policy = sched_getscheduler(0);
   int other = posixtl_other_policy(policy);
@@ -741,6 +747,7 @@ bool posixtl_spawn_sched(void)
                                  POSIX_SPAWN_SETSCHEDULER |
                                  POSIX_SPAWN_SETSCHEDPARAM, other, other,
                                  param.sched_priority - 20);
+#endif
 }
 
 /* posix_spawn(): "If the file_actions argument is not a null pointer, and
