@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config:
+  cwd: './external'
+  build_dir: './build/qemu-intel64/partition'
+
+product:
+  name: "qemu-intel64-partition"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      line_buffered: true
+      boot_timeout: 30
+      exec_path: 'qemu-system-x86_64'
+      exec_args: '-m 1G -cpu host -enable-kvm -nographic -serial mon:stdio
+                  -drive file=build/partition/qemu-intel64-partition/disk.img,if=none,format=raw,id=tld
+                  -device virtio-blk-pci,drive=tld
+                  -drive file=build/partition/qemu-intel64-partition/blk4k.img,if=none,format=raw,id=tlk
+                  -device virtio-blk-pci,drive=tlk,logical_block_size=4096,physical_block_size=4096'
+      defconfig: '../../boards/x86_64/qemu/qemu-intel64/configs/partition'

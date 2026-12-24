@@ -168,3 +168,6 @@ sessions:
   - name: "qemu-intel64-rpproxy"
     confpath: ntfc/configs/qemu-intel64/rpproxy/config.yaml
     testpath: ntfc/tests/rpproxy
+  - name: "qemu-intel64-partition"
+    confpath: ntfc/configs/qemu-intel64/partition/config.yaml
+    testpath: ntfc/tests/partition

@@ -924,6 +924,29 @@ transfer is deselected after it, with ``-K`` only the last one. Prints
 ``spitl: rx<i>=<hex>`` per receiving transfer, verdict ``spitl: PASS``
 or ``spitl: FAIL errno=<n>``.
 
+``apps/parttl``
+~~~~~~~~~~~~~~~
+
+``parttl`` (``CONFIG_TESTLAB_PARTTL``, ``depends on BLOCK_PARTITION``,
+flat builds) uses the kernel's partition interface::
+
+   parttl list <dev>
+   parttl reg <dev> <dir>
+   parttl nodes <dev> <prefix>
+   parttl info <node>
+   parttl rd|wr <node> <sector> <count>
+
+- ``list``: ``parse_block_partition()``; prints ``parttl: part index=
+  first= n= bs= name=`` for each partition it reports. More than 512
+  reports end the run (``endless``).
+- ``reg``: ``parse_block_partition()`` without a handler, which registers
+  the named partitions in ``<dir>``; ``nodes`` registers
+  ``<prefix><index>`` with ``register_blockpartition()``.
+- ``info``: ``BIOC_PARTINFO`` of a partition node.
+- ``rd``, ``wr``: one call of the block driver's ``read`` or ``write``;
+  prints its return value and the number of buffer bytes changed.
+- Verdict: ``parttl: PASS|FAIL <command> ...``.
+
 ``apps/rpmbtl``
 ~~~~~~~~~~~~~~~
 
@@ -1422,6 +1445,26 @@ virtio-mmio devices on ``qemu-armv8a`` and ``rv-virt``, PCI devices on
 ``boards/<arch>/<chip>/<board>/configs/virtio-blk-rng``:
 ``DRIVERS_VIRTIO_BLK``, ``DRIVERS_VIRTIO_RNG``, ``fstl`` and
 ``FS_LARGEFILE``.
+
+Host disks with partition tables (partition)
+--------------------------------------------
+
+``testenv/partition.sh {start|stop|status}`` creates
+``build/partition/<target>-partition/`` with two 8 MiB virtio-blk disks
+for each QEMU target: ``disk.img`` (512-byte blocks) and ``blk4k.img``
+(``logical_block_size=4096``). The simulator has two loop devices
+(``losetup``, ``-b 4096`` for the second) on files of a host directory
+mounted with hostfs. A test writes a whole image to the host file, then
+the node parses it.
+
+``ntfc/tests/_part_images.py`` builds the GPT and MBR images and checks
+a GPT against the UEFI Specification; ``partx`` and ``mpartition`` on
+the host are the independent reader and writer. Defconfigs
+``boards/<arch>/<chip>/<board>/configs/partition``: ``GPT_PARTITION``,
+``MBR_PARTITION``, ``FSUTILS_MKGPT``, ``FSUTILS_MKMBR``, ``FS_FAT``,
+``DEV_URANDOM`` (GUIDs), ``fstl`` and ``parttl``. Sessions ``sim-partition``,
+``qemu-armv8a-partition``, ``rv-virt-partition`` and
+``qemu-intel64-partition`` run ``ntfc/tests/partition``.
 
 Routed networks (router)
 ------------------------

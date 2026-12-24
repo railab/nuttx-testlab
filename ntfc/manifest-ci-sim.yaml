@@ -96,3 +96,6 @@ sessions:
   - name: "sim-ext4"
     confpath: ntfc/configs/sim/ext4/config.yaml
     testpath: ntfc/tests/ext4
+  - name: "sim-partition"
+    confpath: ntfc/configs/sim/partition/config.yaml
+    testpath: ntfc/tests/partition

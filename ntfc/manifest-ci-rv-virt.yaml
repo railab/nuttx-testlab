@@ -116,3 +116,6 @@ sessions:
   - name: "rv-virt-virtio-crypto"
     confpath: ntfc/configs/rv-virt/virtio-crypto/config.yaml
     testpath: ntfc/tests/crypto
+  - name: "rv-virt-partition"
+    confpath: ntfc/configs/rv-virt/partition/config.yaml
+    testpath: ntfc/tests/partition

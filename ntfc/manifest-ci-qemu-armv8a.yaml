@@ -159,3 +159,6 @@ sessions:
   - name: "qemu-armv8a-rpproxy"
     confpath: ntfc/configs/qemu-armv8a/rpproxy/config.yaml
     testpath: ntfc/tests/rpproxy
+  - name: "qemu-armv8a-partition"
+    confpath: ntfc/configs/qemu-armv8a/partition/config.yaml
+    testpath: ntfc/tests/partition

@@ -4751,3 +4751,179 @@ controlling terminal.
      - ``tcsetpgrp()`` to a group that does not exist: ``EPERM``.
    * - ``test_pgrp_tcsetpgrp_session``
      - ``tcsetpgrp()`` to a group of another session: ``EPERM``.
+
+``partition`` module
+--------------------
+
+Sources: ``ntfc/tests/partition/test_partition_{gpt,mbr,node,tools}.py``.
+GPT and MBR partition tables on one node with two disks, one with
+512-byte and one with 4096-byte logical blocks (see
+:doc:`architecture`). The tables are made on the host or by ``mkgpt``
+and ``mkmbr``; ``partx`` on the host has to find the same partitions.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Session
+     - Manifest
+   * - ``sim-partition``
+     - ``ntfc/manifest-ci-sim.yaml``
+   * - ``qemu-armv8a-partition``
+     - ``ntfc/manifest-ci-qemu-armv8a.yaml``
+   * - ``rv-virt-partition``
+     - ``ntfc/manifest-ci-rv-virt.yaml``
+   * - ``qemu-intel64-partition``
+     - ``ntfc/manifest-ci-qemu-intel64.yaml``
+
+GPT parser:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Test
+     - PASS criterion
+   * - ``test_gpt_partitions``
+     - One-block, adjacent and last possible partition, 35-character
+       name: start, size and name as on the host.
+   * - ``test_gpt_entry_slots``
+     - 4, 128 and 256 entries: used entries between unused ones and the
+       last entry are found.
+   * - ``test_gpt_all_entries``
+     - 128 partitions in 128 entries.
+   * - ``test_gpt_entry_size``
+     - ``SizeOfPartitionEntry`` 256 and 512: both partitions are found.
+   * - ``test_gpt_empty``
+     - A valid table without entries in use: success, no partition.
+   * - ``test_gpt_header_size_block``
+     - ``HeaderSize`` 512 with its CRC is valid.
+   * - ``test_gpt_backup``
+     - Signature, CRCs, ``MyLBA``, ``HeaderSize`` or entry array of the
+       primary damaged: the partitions come from the backup.
+   * - ``test_gpt_backup_place``
+     - Primary header wiped or its ``AlternateLBA`` damaged: the backup
+       in the last LBA is used.
+   * - ``test_gpt_header_size_huge``
+     - ``HeaderSize`` 0xffffffff in the primary: the backup is used.
+   * - ``test_gpt_bad_backup``
+     - Backup header or entries wiped: the primary is used.
+   * - ``test_gpt_both_damaged``
+     - Both copies damaged: no partition, also not the protective one.
+   * - ``test_gpt_num_entries_huge``
+     - Both headers claim 33554433 entries: no partition.
+   * - ``test_gpt_protective_slot``
+     - Record of type 0xEE in slot 1, 2 or 3 of the MBR: the GPT is
+       used.
+   * - ``test_gpt_stale``
+     - A legacy MBR in front of an old GPT: the MBR partitions.
+   * - ``test_gpt_entry_range``
+     - An entry after the disk, over a table or with its end before its
+       start gives no partition; the other two are found.
+   * - ``test_gpt_entry_overlap``
+     - Overlapping entries are reported as written.
+   * - ``test_gpt_4k``
+     - GPT on 4096-byte logical blocks.
+
+MBR parser:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Test
+     - PASS criterion
+   * - ``test_mbr_primary``
+     - One to four primary partitions, up to the first and last sector,
+       unordered, with empty records.
+   * - ``test_mbr_empty``
+     - Four empty records: success, no partition.
+   * - ``test_mbr_return_value``
+     - ``parse_block_partition()`` returns 0 for a valid MBR.
+   * - ``test_mbr_no_signature``
+     - Without 0xaa55: an error, no partition.
+   * - ``test_mbr_host_tool``
+     - Three partitions written by ``mpartition``.
+   * - ``test_mbr_extended``
+     - Extended partition of type 0x05, 0x0f, 0x85 with one logical
+       drive.
+   * - ``test_mbr_logical``
+     - Two and five logical drives.
+   * - ``test_mbr_ebr_no_signature``
+     - EBR without signature: only the primary partition.
+   * - ``test_mbr_ebr_bad_link``
+     - A link to its own EBR or outside the disk: the parser returns,
+       the existing partitions are reported once.
+   * - ``test_mbr_after_disk``
+     - A partition that starts or ends after the disk is not reported
+       beyond it.
+   * - ``test_mbr_overlap``
+     - Overlapping records: the MBR is not valid, no partition.
+   * - ``test_mbr_4k``
+     - MBR on 4096-byte logical blocks.
+
+Partition nodes:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Test
+     - PASS criterion
+   * - ``test_partition_info``
+     - ``BIOC_PARTINFO`` and ``BIOC_GEOMETRY`` of three registered
+       partitions.
+   * - ``test_partition_mbr_nodes``
+     - MBR partitions registered by index read as the image.
+   * - ``test_partition_read``
+     - Reads at the start, across, at and after the end: the data of the
+       partition, then 0.
+   * - ``test_partition_write``
+     - Writes at the start and end change only these sectors; across and
+       after the end nothing outside changes.
+   * - ``test_partition_driver_end``
+     - Block driver ``read`` and ``write`` across, at and after the end:
+       nothing outside is read or written, the node still works.
+   * - ``test_partition_fat``
+     - Host-made FAT in two adjacent partitions: files in both
+       directions, ``ENOSPC``, ``fsck.fat``; nothing outside changes.
+   * - ``test_partition_unregister``
+     - ``unlink()`` of a node, then registering it again.
+
+``mkgpt`` and ``mkmbr``:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Test
+     - PASS criterion
+   * - ``test_mkgpt_write``
+     - Names, sizes, types, reserved space and ``-1``: ``partx`` and the
+       node see the same, both copies are valid, free space unchanged.
+   * - ``test_mkgpt_rewrite``
+     - A second run replaces the table with new GUIDs.
+   * - ``test_mkgpt_protective_mbr``
+     - Protective record: flag, type, start, size; other records zero.
+   * - ``test_mkgpt_protective_chs``
+     - ``StartingCHS`` 0x000200.
+   * - ``test_mkgpt_bad_partition``
+     - Eleven bad partition lists fail and leave the disk unchanged.
+   * - ``test_mkgpt_largest``
+     - The largest size in KiB that fits.
+   * - ``test_mkgpt_file``
+     - Partitions from a file with a comment, a blank line and spaces.
+   * - ``test_mkgpt_entries``
+     - 128 partitions are written, 129 are refused.
+   * - ``test_mkgpt_read``
+     - ``mkgpt read`` shows a table made on the host.
+   * - ``test_mkgpt_read_damaged``
+     - ``mkgpt read`` fails for a damaged header, entry or MBR.
+   * - ``test_mkgpt_4k``
+     - 4096-byte logical blocks: a valid table or an error (simulator
+       only).
+   * - ``test_mkmbr_write``
+     - Four partitions, then one; type 0x83, only sector 0 changes.
+   * - ``test_mkmbr_auto``
+     - ``auto auto`` takes the rest of the disk.
+   * - ``test_mkmbr_bad_pairs``
+     - Nine bad argument lists fail and leave the disk unchanged.

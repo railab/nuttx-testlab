@@ -1,0 +1,30 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_PARTTL
+	tristate "parttl: disk partition test tool"
+	default n
+	depends on BLOCK_PARTITION && !BUILD_KERNEL && !BUILD_PROTECTED
+	---help---
+		Calls parse_block_partition() on a block device and prints the
+		partitions it finds, registers partition nodes and does single
+		block driver reads and writes on them.  Each run prints one
+		PASS/FAIL verdict line.
+
+if TESTLAB_PARTTL
+
+config TESTLAB_PARTTL_PROGNAME
+	string "Program name"
+	default "parttl"
+
+config TESTLAB_PARTTL_PRIORITY
+	int "parttl task priority"
+	default 100
+
+config TESTLAB_PARTTL_STACKSIZE
+	int "parttl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif
