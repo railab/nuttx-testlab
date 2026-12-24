@@ -105,13 +105,16 @@ def _kick(node: int, peer: str) -> None:
 
     A driver may hold transmitted packets until a later transmission
     (e.g. virtio-net): after a kick it holds the ping's own or, now and
-    then, none, so the free count after a kick varies by one.
+    then, none, so the free count after a kick varies by one.  Reads up
+    to the prompt, which the next command would take for its own.
 
     :param node: product index
     :param peer: address to ping
     """
-    _core(node).sendCommand(
-        f"ping -c 1 -W 1 {peer}", "packet loss", timeout=10
+    _core(node).sendCommandReadUntilPattern(
+        f"ping -c 1 -W 1 {peer}",
+        pattern=r"packet loss[\s\S]*nsh> ",
+        timeout=10,
     )
 
 
