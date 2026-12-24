@@ -68,13 +68,6 @@ MARKER = 0xFF
 #: NuttX errno values.
 EAGAIN = 11
 
-VTIME_BUG = (
-    "drivers/serial/serial.c uart_read(): TIME runs from the read() call, "
-    "not from the first byte, and its expiry returns -ETIMEDOUT instead of "
-    "the bytes received (case A) or 0 (case C); MIN=0 TIME=0 waits for "
-    "data instead of returning 0 (case D)"
-)
-
 VERDICT_RE = r"sertl: (?:PASS|FAIL)[^\r\n]*[\r\n]"
 
 #: Seconds a check of a failed test may still run on the node
@@ -370,19 +363,7 @@ VTIME_CASES: Dict[
 
 
 @pytest.mark.dep_config("CONFIG_SERIAL_TERMIOS")
-@pytest.mark.parametrize(
-    "case",
-    [
-        (
-            pytest.param(
-                case, marks=pytest.mark.xfail(strict=True, reason=VTIME_BUG)
-            )
-            if case in ("a-timer", "c-timeout", "d-empty")
-            else case
-        )
-        for case in VTIME_CASES
-    ],
-)
+@pytest.mark.parametrize("case", VTIME_CASES)
 def test_serial_vmin_vtime(case: str) -> None:
     """A non-canonical read() follows MIN and TIME (XBD 11.1.7).
 
@@ -390,12 +371,16 @@ def test_serial_vmin_vtime(case: str) -> None:
     """
     vmin, vtime, delay, sends, count, (lo, hi) = VTIME_CASES[case]
     with host_port() as port:
-        start(f"-c vtime -M {vmin} -T {vtime} -w {delay} -t 5")
-        t0 = time.monotonic()
-        for at, data in sends:
-            time.sleep(max(0.0, t0 + at - time.monotonic()))
-            port.write(data)
-        result = verdict("vtime", timeout=15)
+        args = f"-c vtime -M {vmin} -T {vtime} -w {delay} -t 5"
+        if sends:
+            start(args)
+            t0 = time.monotonic()
+            for at, data in sends:
+                time.sleep(max(0.0, t0 + at - time.monotonic()))
+                port.write(data)
+            result = verdict("vtime", timeout=15)
+        else:
+            result = run(args, "vtime")
     expect = b"".join(data for _, data in sends)[:count]
     assert int(result["n"]) == count, result
     assert bytes.fromhex(result["data"]) == expect, result

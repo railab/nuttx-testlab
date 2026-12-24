@@ -40,10 +40,6 @@ ZOMBIE_IDS_BUG = (
     "sched/group/group_pgrp.c:getpgid()/getsid() find no group for a "
     "zombie (task_getgroup()) and give ESRCH"
 )
-SPAWN_LEAK_BUG = (
-    "sched/task/task_init.c:nxtask_uninit() skips group_leave(): the "
-    "descriptors of the child that posix_spawn() gave up stay open"
-)
 TIOCGSID_BUG = (
     "drivers/serial/pty.c:pty_ioctl() answers TIOCGSID with the foreground "
     "process group"
@@ -220,7 +216,6 @@ def test_pgrp_exec_session() -> None:
     pgrptl("exec_session")
 
 
-@pytest.mark.xfail(strict=True, reason=SPAWN_LEAK_BUG)
 def test_pgrp_spawn_fail_nochild() -> None:
     """A posix_spawn() that fails on the group makes no child.
 
