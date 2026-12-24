@@ -53,6 +53,11 @@
 
 #define SERTL_LINE_RATE       11520
 
+/* Threads that can wait in poll() on one serial device */
+
+#define SERTL_NPOLLERS        CONFIG_SERIAL_NPOLLWAITERS
+#define SERTL_BLOCKED_MS      5000
+
 /****************************************************************************
  * Private Types
  ****************************************************************************/
@@ -81,6 +86,17 @@ struct sertl_guard_s
   int ms;
 };
 
+struct sertl_poller_s
+{
+  pthread_t thread;
+  volatile pid_t tid;
+  int fd;
+  int timeout;
+  int ret;
+  int err;
+  short revents;
+};
+
 struct sertl_writer_s
 {
   int fd;
@@ -99,7 +115,8 @@ static void sertl_usage(FAR const char *progname)
   printf("Usage: %s [-c check] [-n bytes] [-t sec] [-M min] [-T time]\n"
          "  [-w ms] [-i iflags] [-o oflags] [-x hex] <dev>\n"
          "checks: echo vtime imap omap iflush oflush ioflush flushinval\n"
-         "  nbread nbwrite tx rx duplex pollwr\n", progname);
+         "  nbread nbwrite tx rx duplex pollwr pollers pollover\n",
+         progname);
 }
 
 static int sertl_elapsed_ms(FAR const struct timespec *start)
@@ -1013,6 +1030,223 @@ static int sertl_pollwr(int fd, FAR const struct sertl_args_s *args)
   return EXIT_SUCCESS;
 }
 
+static FAR void *sertl_poller_main(FAR void *arg)
+{
+  FAR struct sertl_poller_s *p = arg;
+  struct pollfd pfd;
+
+  pfd.fd      = p->fd;
+  pfd.events  = POLLIN;
+  pfd.revents = 0;
+  p->tid      = gettid();
+  p->ret      = poll(&pfd, 1, p->timeout);
+  p->err      = errno;
+  p->revents  = pfd.revents;
+  return NULL;
+}
+
+static void sertl_pollers_join(FAR struct sertl_poller_s *p, int n)
+{
+  int i;
+
+  for (i = 0; i < n; i++)
+    {
+      pthread_join(p[i].thread, NULL);
+    }
+}
+
+/* Start SERTL_NPOLLERS threads that poll() the device for POLLIN */
+
+static int sertl_pollers_start(FAR struct sertl_poller_s *p, int fd,
+                               int timeout)
+{
+  int ret;
+  int i;
+
+  memset(p, 0, SERTL_NPOLLERS * sizeof(*p));
+  for (i = 0; i < SERTL_NPOLLERS; i++)
+    {
+      p[i].fd      = fd;
+      p[i].timeout = timeout;
+      ret = pthread_create(&p[i].thread, NULL, sertl_poller_main, &p[i]);
+      if (ret != 0)
+        {
+          sertl_pollers_join(p, i);
+          errno = ret;
+          return -1;
+        }
+    }
+
+  return 0;
+}
+
+/* True if /proc/<tid>/status gives a waiting state */
+
+static bool sertl_waiting(pid_t tid)
+{
+  FAR char *state;
+  char path[32];
+  char buf[256];
+  ssize_t nbytes;
+  int fd;
+
+  snprintf(path, sizeof(path), "/proc/%d/status", (int)tid);
+  fd = open(path, O_RDONLY);
+  if (fd < 0)
+    {
+      return false;
+    }
+
+  nbytes = read(fd, buf, sizeof(buf) - 1);
+  close(fd);
+  buf[nbytes > 0 ? nbytes : 0] = '\0';
+  state = strstr(buf, "State:");
+  return state != NULL && strstr(state, "Waiting,Semaphore") != NULL;
+}
+
+/* Wait until all pollers are blocked in poll() */
+
+static bool sertl_pollers_blocked(FAR struct sertl_poller_s *p)
+{
+  struct timespec start;
+  int i = 0;
+
+  clock_gettime(CLOCK_MONOTONIC, &start);
+  while (i < SERTL_NPOLLERS)
+    {
+      if (p[i].tid != 0 && sertl_waiting(p[i].tid))
+        {
+          i++;
+        }
+      else if (sertl_elapsed_ms(&start) > SERTL_BLOCKED_MS)
+        {
+          return false;
+        }
+      else
+        {
+          usleep(10000);
+        }
+    }
+
+  return true;
+}
+
+/* True if every poller returned ret with exactly revents */
+
+static bool sertl_pollers_result(FAR const struct sertl_poller_s *p,
+                                 FAR const char *check, int ret,
+                                 short revents)
+{
+  int i;
+
+  for (i = 0; i < SERTL_NPOLLERS; i++)
+    {
+      if (p[i].ret != ret || p[i].revents != revents)
+        {
+          printf("sertl: FAIL %s poller=%d ret=%d errno=%d revents=%x "
+                 "want=%d,%x\n", check, i, p[i].ret, p[i].err,
+                 p[i].revents, ret, revents);
+          return false;
+        }
+    }
+
+  return true;
+}
+
+/* One poll() more than the device has waiters for.  It cannot wait, so it
+ * must fail with an errno of poll() for a failed allocation (EAGAIN in
+ * POSIX, ENOMEM in the NuttX documentation) or report POLLERR; "timed out"
+ * and "ready" are both wrong.
+ */
+
+static bool sertl_poll_refused(int fd, FAR const char *check)
+{
+  struct pollfd pfd;
+  int ret;
+
+  pfd.fd      = fd;
+  pfd.events  = POLLIN;
+  pfd.revents = 0;
+  ret = poll(&pfd, 1, SERTL_IDLE_MS);
+  if ((ret == -1 && (errno == EAGAIN || errno == ENOMEM)) ||
+      (ret == 1 && pfd.revents == POLLERR))
+    {
+      return true;
+    }
+
+  printf("sertl: FAIL %s extra ret=%d errno=%d revents=%x\n", check, ret,
+         errno, pfd.revents);
+  return false;
+}
+
+/* SERTL_NPOLLERS threads wait in poll() for POLLIN and the host sends one
+ * byte: all of them return 1 with POLLIN.  With over set, one more poll()
+ * is refused while they wait, and after they returned the device has room
+ * for SERTL_NPOLLERS waiters again, which time out with 0.
+ */
+
+static int sertl_pollers(int fd, FAR const struct sertl_args_s *args,
+                         bool over)
+{
+  struct sertl_poller_s p[SERTL_NPOLLERS];
+  FAR const char *check = args->check;
+  uint8_t byte;
+  bool ok;
+
+  if (tcflush(fd, TCIFLUSH) < 0 ||
+      sertl_pollers_start(p, fd, args->timeout * 1000) < 0)
+    {
+      printf("sertl: FAIL %s start errno=%d\n", check, errno);
+      return EXIT_FAILURE;
+    }
+
+  ok = sertl_pollers_blocked(p);
+  if (!ok)
+    {
+      printf("sertl: FAIL %s pollers do not wait\n", check);
+    }
+  else if (over)
+    {
+      ok = sertl_poll_refused(fd, check);
+    }
+
+  if (ok)
+    {
+      sertl_ready(args->dev);
+    }
+
+  sertl_pollers_join(p, SERTL_NPOLLERS);
+  if (!ok || !sertl_pollers_result(p, check, 1, POLLIN))
+    {
+      return EXIT_FAILURE;
+    }
+
+  if (read(fd, &byte, 1) != 1)
+    {
+      printf("sertl: FAIL %s read errno=%d\n", check, errno);
+      return EXIT_FAILURE;
+    }
+
+  if (over)
+    {
+      if (sertl_pollers_start(p, fd, SERTL_IDLE_MS) < 0)
+        {
+          printf("sertl: FAIL %s restart errno=%d\n", check, errno);
+          return EXIT_FAILURE;
+        }
+
+      sertl_pollers_join(p, SERTL_NPOLLERS);
+      if (!sertl_pollers_result(p, check, 0, 0))
+        {
+          return EXIT_FAILURE;
+        }
+    }
+
+  printf("sertl: PASS %s waiters=%d byte=%02x\n", check, SERTL_NPOLLERS,
+         byte);
+  return EXIT_SUCCESS;
+}
+
 static int sertl_check(int fd, FAR const struct sertl_args_s *args)
 {
   FAR const char *check = args->check;
@@ -1074,6 +1308,14 @@ static int sertl_check(int fd, FAR const struct sertl_args_s *args)
   else if (strcmp(check, "pollwr") == 0)
     {
       return sertl_pollwr(fd, args);
+    }
+  else if (strcmp(check, "pollers") == 0)
+    {
+      return sertl_pollers(fd, args, false);
+    }
+  else if (strcmp(check, "pollover") == 0)
+    {
+      return sertl_pollers(fd, args, true);
     }
 
   printf("sertl: FAIL unknown check %s\n", check);

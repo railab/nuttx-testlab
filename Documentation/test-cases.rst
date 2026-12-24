@@ -2304,6 +2304,13 @@ output it cannot pass on at once.
        ``write()``, ``poll()`` with a zero timeout returns at once with
        neither ``POLLIN`` nor ``POLLOUT``; after the host drains the
        line ``POLLOUT`` is set.
+   * - ``test_serial_poll_waiters``
+     - ``CONFIG_SERIAL_NPOLLWAITERS`` threads wait in ``poll()``, the
+       host sends a byte: each returns 1 with ``POLLIN`` alone.
+   * - ``test_serial_poll_waiters_exceeded``
+     - One ``poll()`` above that limit: -1 with ``EAGAIN`` or ``ENOMEM``,
+       or ``POLLERR``. The waiters still get ``POLLIN``, and as many
+       threads can wait again afterwards.
    * - ``test_serial_bulk_tx``
      - 64 KiB from the node arrive intact and in order.
    * - ``test_serial_bulk_rx``

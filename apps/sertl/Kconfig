@@ -8,8 +8,9 @@ config TESTLAB_SERTL
 	default n
 	---help---
 		Runs one check on a serial device (echo, VMIN/VTIME reads,
-		input and output modes, tcflush(), O_NONBLOCK I/O, bulk
-		transfers) and prints a PASS/FAIL verdict line.
+		input and output modes, tcflush(), O_NONBLOCK I/O, poll()
+		by several threads, bulk transfers) and prints a PASS/FAIL
+		verdict line.
 
 if TESTLAB_SERTL
 

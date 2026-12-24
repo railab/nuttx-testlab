@@ -582,6 +582,49 @@ def test_serial_poll_during_write() -> None:
     assert int(result["ms"]) < 100, result
 
 
+def _pollers(check: str) -> None:
+    """Wake the pollers of a ``sertl`` check with one byte from the host.
+
+    :param check: check name
+    """
+    waiters = int(_core().conf.kv_check("CONFIG_SERIAL_NPOLLWAITERS"))
+    with host_port() as port:
+        start(f"-c {check} -t 10")
+        port.write(b"p")
+        result = verdict(check, timeout=20)
+    assert int(result["waiters"]) == waiters, result
+    assert result["byte"] == "70", result
+
+
+def test_serial_poll_waiters() -> None:
+    """One byte wakes all threads that wait in poll() on the port.
+
+    NuttX serial driver documentation: "CONFIG_SERIAL_NPOLLWAITERS sets
+    the maximum number of threads that can wait simultaneously for POLLIN
+    or POLLOUT events on a serial device."  poll(): it "shall set the
+    corresponding bit in revents if the requested condition is true."
+    That many threads block in poll() for POLLIN, then the host sends a
+    byte: each poll() returns 1 with POLLIN alone.
+    """
+    _pollers("pollers")
+
+
+def test_serial_poll_waiters_exceeded() -> None:
+    """One poll() above the waiter limit fails and disturbs no waiter.
+
+    With CONFIG_SERIAL_NPOLLWAITERS threads blocked in poll(), one more
+    cannot wait: it reports an error, either -1 ("[EAGAIN] The allocation
+    of internal data structures failed but a subsequent request may
+    succeed."; ENOMEM in the NuttX documentation) or POLLERR ("An error
+    condition is present on the file descriptor."), not a timeout and not
+    POLLIN.  A byte from the host still wakes every waiter with POLLIN.
+    After that as many threads can wait again: "A value of 0 shall
+    indicate that the call timed out and no file descriptors have been
+    selected."
+    """
+    _pollers("pollover")
+
+
 def test_serial_bulk_tx() -> None:
     """64 KiB from the node arrive at the host unchanged and in order.
 
