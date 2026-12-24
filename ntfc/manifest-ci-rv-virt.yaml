@@ -133,3 +133,15 @@ sessions:
     confpath: ntfc/configs/rv-virt/ppp/config.yaml
     testpath: ntfc/tests/ppp
     resources: [ttyTL0]
+  - name: "rv-virt-web"
+    confpath: ntfc/configs/rv-virt/web/config.yaml
+    testpath: ntfc/tests/web
+    resources: [tl-br0]
+  - name: "rv-virt-web-mmap"
+    confpath: ntfc/configs/rv-virt/web-mmap/config.yaml
+    testpath: ntfc/tests/webscript
+    resources: [tl-br0]
+  - name: "rv-virt-web-classic"
+    confpath: ntfc/configs/rv-virt/web-classic/config.yaml
+    testpath: ntfc/tests/webscript
+    resources: [tl-br0]

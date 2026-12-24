@@ -5086,6 +5086,213 @@ Sessions of the ``hw`` module (``modules: Testlab_Hw``, defconfig
 Ethernet sessions (the Ethernet tests above, defconfig ``configs/hw-net1``
 of the board): ``nucleo-f439zi-hw-net1``, ``stm32h573i-dk-hw-net1``.
 
+``web`` module
+--------------
+
+Source: ``ntfc/tests/web/test_web_uip.py`` (uIP web server, HTTP/1.0)
+and ``ntfc/tests/web/test_web_thttpd.py`` (thttpd, HTTP/1.1), helpers
+``ntfc/tests/_web_common.py``. Clients: raw sockets and curl on the
+host. Expectations: RFC 1945, RFC 9110, RFC 9112, RFC 3875 and the
+Kconfig help. See "Web servers" in :doc:`architecture`. Sessions:
+``sim-web``, ``qemu-armv8a-web``, ``rv-virt-web``, ``qemu-intel64-web``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_uip_get``
+     - GET with HTTP/1.0 and 1.1 returns 11 sizes from 1 to 200000 bytes intact, around the TCP segment, the server buffer and 64 KiB.
+   * - ``test_uip_get_empty``
+     - An empty file: 200, or 204 without ``Content-Length``.
+   * - ``test_uip_curl``
+     - curl downloads 200000 bytes with HTTP/1.0 and 1.1.
+   * - ``test_uip_curl_keepalive``
+     - curl gets three files over one connection.
+   * - ``test_uip_head``
+     - HEAD: status and length of GET, no content.
+   * - ``test_uip_not_found``
+     - Missing files give 404.
+   * - ``test_uip_method_unknown``
+     - Unknown methods give 501.
+   * - ``test_uip_malformed``
+     - Nine malformed requests are refused; the server goes on.
+   * - ``test_uip_split_request``
+     - A request split at every byte, within a line, between CR and LF, before the last CR LF.
+   * - ``test_uip_uri_longest``
+     - The longest path of ``HTTPD_MAXPATH`` is served.
+   * - ``test_uip_uri_too_long``
+     - Longer URIs up to 9000 bytes give a 4xx code.
+   * - ``test_uip_header_many``
+     - 200 header fields, more than the buffer, are read.
+   * - ``test_uip_header_too_long``
+     - A 9000-byte field gives a 4xx code.
+   * - ``test_uip_header_empty_value``
+     - A field without a value is accepted.
+   * - ``test_uip_traversal``
+     - ``..``, plain and escaped, does not reach a file outside the document root.
+   * - ``test_uip_uri_decode``
+     - ``%xx`` in a URI is decoded.
+   * - ``test_uip_simple_request``
+     - An HTTP/0.9 request gets the file alone.
+   * - ``test_uip_keepalive``
+     - Five files over one connection, closed after the request without ``keep-alive``.
+   * - ``test_uip_keepalive_not_found``
+     - 404 responses keep the connection.
+   * - ``test_uip_keepalive_end``
+     - No data after the client ended a kept-alive connection.
+   * - ``test_uip_timeout``
+     - A client silent before or within the request gets 408 after 3 s.
+   * - ``test_uip_cgi``
+     - A CGI function sends 0 to 10000 bytes.
+   * - ``test_uip_parallel``
+     - 33 downloads by 5 clients are intact.
+   * - ``test_uip_abort``
+     - Clients that reset or close within the request end their server thread.
+   * - ``test_uip_abort_response``
+     - 1000 clients that reset a download, while another one runs, end their server thread.
+   * - ``test_uip_leak``
+     - Good, bad and unfinished requests leave no thread, connection, heap or IOB behind.
+   * - ``test_thttpd_get``
+     - GET with HTTP/1.0 and 1.1 returns 17 sizes from 1 to 200000 bytes intact.
+   * - ``test_thttpd_get_empty``
+     - An empty file has no content.
+   * - ``test_thttpd_curl``
+     - curl downloads two files with HTTP/1.0 and 1.1.
+   * - ``test_thttpd_head``
+     - HEAD: status and length of GET, no content.
+   * - ``test_thttpd_not_found``
+     - Missing files give 404.
+   * - ``test_thttpd_method_unknown``
+     - Unknown methods give 501.
+   * - ``test_thttpd_malformed``
+     - Seven malformed requests are refused; the server goes on.
+   * - ``test_thttpd_error_status_line``
+     - The answer to a malformed request has an HTTP status line.
+   * - ``test_thttpd_split_request``
+     - As ``test_uip_split_request``.
+   * - ``test_thttpd_uri_too_long``
+     - A 20000-byte URI gives 414.
+   * - ``test_thttpd_header_many``
+     - 10 and 1000 header fields: served or a 4xx code.
+   * - ``test_thttpd_header_empty_value``
+     - A field without a value is accepted.
+   * - ``test_thttpd_traversal``
+     - ``..``, plain and escaped, does not reach a file outside the document root.
+   * - ``test_thttpd_uri_decode``
+     - ``%xx`` in a URI is decoded.
+   * - ``test_thttpd_simple_request``
+     - An HTTP/0.9 request gets the file alone.
+   * - ``test_thttpd_version``
+     - The response has version 1.0 or 1.1 whatever the request has.
+   * - ``test_thttpd_absolute_form``
+     - A whole URI as request target is accepted.
+   * - ``test_thttpd_field_invalid``
+     - 400 for no or two Host fields, a space before the colon and invalid ``Content-Length`` fields.
+   * - ``test_thttpd_range``
+     - A 206 response holds exactly the range it declares.
+   * - ``test_thttpd_range_ignored``
+     - ``Range`` is ignored with an unknown unit and with HEAD.
+   * - ``test_thttpd_modified_since``
+     - ``If-Modified-Since``: 304 for the date of the file, the file for an old date.
+   * - ``test_thttpd_index``
+     - A directory URI returns ``index.html``.
+   * - ``test_thttpd_redirect``
+     - A directory URI without a slash is redirected, with its query.
+   * - ``test_thttpd_cgi_env``
+     - A CGI program gets its meta-variables and arguments.
+   * - ``test_thttpd_cgi_query_empty``
+     - ``QUERY_STRING`` is set without a query.
+   * - ``test_thttpd_cgi_post``
+     - Bodies of 1 to 70000 bytes reach the CGI program.
+   * - ``test_thttpd_cgi_post_buffered``
+     - So does a body that comes with the header.
+   * - ``test_thttpd_cgi_post_split``
+     - So does a body in late segments.
+   * - ``test_thttpd_cgi_post_chunked``
+     - A chunked body is decoded or refused with 411.
+   * - ``test_thttpd_cgi_output``
+     - 0 to 100000 bytes of CGI output arrive intact.
+   * - ``test_thttpd_cgi_status``
+     - ``Status`` of the program is the status of the response.
+   * - ``test_thttpd_cgi_location``
+     - ``Location`` of the program gives 302.
+   * - ``test_thttpd_cgi_newline``
+     - LF in the CGI header becomes CR LF.
+   * - ``test_thttpd_cgi_head``
+     - HEAD on a CGI program has no content.
+   * - ``test_thttpd_cgi_unknown``
+     - A missing CGI program is an error.
+   * - ``test_thttpd_parallel``
+     - 51 downloads by 8 clients are intact.
+   * - ``test_thttpd_parallel_cgi``
+     - Four CGI programs at a time do not mix their output.
+   * - ``test_thttpd_idle``
+     - 14 silent clients are dropped in favour of a new one.
+   * - ``test_thttpd_abort``
+     - Clients that reset or close at six points do not stop the server.
+   * - ``test_thttpd_cgi_abort``
+     - A client that resets within the CGI output or closes within the body ends the program, not the server.
+   * - ``test_thttpd_leak``
+     - As ``test_uip_leak``, for files and for CGI programs.
+
+``webscript`` module
+--------------------
+
+Source: ``ntfc/tests/webscript/test_web_mmap.py`` (mapped files and
+``%!`` scripts) and ``ntfc/tests/webscript/test_web_thttpd_default.py`` (thttpd with its
+default buffer) in sessions ``sim-web-mmap``, ``qemu-armv8a-web-mmap``,
+``rv-virt-web-mmap``, ``qemu-intel64-web-mmap``; ``ntfc/tests/webscript/test_web_classic.py``
+(files compiled in) in sessions ``sim-web-classic``,
+``qemu-armv8a-web-classic``, ``rv-virt-web-classic``,
+``qemu-intel64-web-classic``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_mmap_get``
+     - GET returns 1 to 65537 bytes intact.
+   * - ``test_mmap_not_found``
+     - Missing files and pages give 404.
+   * - ``test_mmap_script``
+     - Script pages: text only, function calls, includes, ``%`` in the text, more than 65535 bytes.
+   * - ``test_mmap_script_http10``
+     - An HTTP/1.0 client gets a page without chunks.
+   * - ``test_mmap_traversal``
+     - ``..`` does not lead out of the document root.
+   * - ``test_mmap_parallel``
+     - 20 pages by 5 clients are intact.
+   * - ``test_mmap_abort``
+     - Clients that reset a page do not stop the server.
+   * - ``test_mmap_leak``
+     - Script pages leave no thread, connection, heap or IOB behind.
+   * - ``test_classic_get``
+     - Every plain file of the example is intact.
+   * - ``test_classic_script``
+     - Every script page has its text and included files.
+   * - ``test_classic_index``
+     - ``/`` is the index page.
+   * - ``test_classic_error_page``
+     - 404 sends ``404.html``.
+   * - ``test_classic_name_exact``
+     - A URI that only starts like a file name gives 404.
+   * - ``test_classic_abort``
+     - Clients that reset a page do not stop the server.
+   * - ``test_classic_leak``
+     - Requests leave no thread, connection, heap or IOB behind.
+   * - ``test_thttpd_default_get``
+     - GET returns 1 to 5000 bytes intact.
+   * - ``test_thttpd_default_range``
+     - A 206 response has a whole header section.
+   * - ``test_thttpd_default_cgi_end``
+     - The connection closes after a CGI program ended.
+   * - ``test_thttpd_default_leak``
+     - As ``test_mmap_leak``, for files.
+
 ``pgrp`` module
 ---------------
 

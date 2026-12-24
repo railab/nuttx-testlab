@@ -176,3 +176,15 @@ sessions:
     confpath: ntfc/configs/qemu-armv8a/ppp/config.yaml
     testpath: ntfc/tests/ppp
     resources: [ttyTL0]
+  - name: "qemu-armv8a-web"
+    confpath: ntfc/configs/qemu-armv8a/web/config.yaml
+    testpath: ntfc/tests/web
+    resources: [tl-br0]
+  - name: "qemu-armv8a-web-mmap"
+    confpath: ntfc/configs/qemu-armv8a/web-mmap/config.yaml
+    testpath: ntfc/tests/webscript
+    resources: [tl-br0]
+  - name: "qemu-armv8a-web-classic"
+    confpath: ntfc/configs/qemu-armv8a/web-classic/config.yaml
+    testpath: ntfc/tests/webscript
+    resources: [tl-br0]

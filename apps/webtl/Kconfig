@@ -1,0 +1,27 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_WEBTL
+	bool "webtl: HTTP server test programs"
+	default n
+	depends on NET_TCP
+	depends on NETUTILS_WEBSERVER || NETUTILS_THTTPD
+	---help---
+		"webtl" runs the uIP web server (NETUTILS_WEBSERVER) with CGI
+		functions that send known data.  "webcgi" is a CGI program for
+		THTTPD (NETUTILS_THTTPD) that reports its CGI environment or
+		sends known data.
+
+if TESTLAB_WEBTL
+
+config TESTLAB_WEBTL_PRIORITY
+	int "webtl task priority"
+	default 100
+
+config TESTLAB_WEBTL_STACKSIZE
+	int "webtl and webcgi stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif

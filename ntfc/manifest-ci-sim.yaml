@@ -113,3 +113,15 @@ sessions:
     confpath: ntfc/configs/sim/ppp/config.yaml
     testpath: ntfc/tests/ppp
     resources: [ttyTL0]
+  - name: "sim-web"
+    confpath: ntfc/configs/sim/web/config.yaml
+    testpath: ntfc/tests/web
+    resources: [tl-br0]
+  - name: "sim-web-mmap"
+    confpath: ntfc/configs/sim/web-mmap/config.yaml
+    testpath: ntfc/tests/webscript
+    resources: [tl-br0]
+  - name: "sim-web-classic"
+    confpath: ntfc/configs/sim/web-classic/config.yaml
+    testpath: ntfc/tests/webscript
+    resources: [tl-br0]

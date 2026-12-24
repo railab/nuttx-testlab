@@ -663,6 +663,24 @@ X.509 and PEM parsing) is an Mbed TLS client/server::
   last); a failed session also prints ``tlstl: session <i> ...``. Exit
   0 on PASS.
 
+``apps/webtl``
+~~~~~~~~~~~~~~
+
+``webtl`` (``CONFIG_TESTLAB_WEBTL``, needs ``NETUTILS_WEBSERVER`` or
+``NETUTILS_THTTPD``) builds the HTTP servers of ``nuttx-apps`` and gives
+them something to run:
+
+- ``webtl``: the uIP web server on port 80. The URI ``/fn/bytes?<n>``
+  (``HTTPD_CGIPATH``) and the script line ``%! webtl-bytes <n>`` send
+  ``<n>`` bytes of the ``nettl`` pattern. With ``HTTPD_CLASSIC`` it
+  serves the files and script functions of
+  ``apps/examples/webserver``. Prints ``webtl: FAIL server returned
+  errno=<n>`` when the server ends.
+- ``webcgi``: a CGI program for ``thttpd``; the query is the command:
+  ``env`` (arguments and meta-variables, default), ``echo`` (request
+  body), ``bytes+<n>``, ``status+<code>``, ``location+<uri>``, ``lf``
+  (header with LF line ends).
+
 ``apps/netpolltl``
 ~~~~~~~~~~~~~~~~~~
 
@@ -1154,6 +1172,10 @@ targets also have ``<target>-router``
 ``test_router_duplex``), both ``resources: [tl-rbr0]``, see
 `Routed networks (router)`_. Every manifest also has ``<target>-tls``
 (``ntfc/tests/tls``, ``resources: [tl-br0]``), see `TLS (tls)`_.
+``sim``, ``qemu-armv8a``, ``rv-virt`` and ``qemu-intel64`` also have
+``<target>-web`` (``ntfc/tests/web``), ``<target>-web-mmap`` and
+``<target>-web-classic`` (``ntfc/tests/webscript``), all ``resources:
+[tl-br0]``, see `Web servers (web, web-mmap, web-classic)`_.
 ``qemu-armv8a`` also has ``qemu-armv8a-rpmsg`` (``ntfc/tests/rpmsg``),
 see `RPMSG pair (rpmsg)`_.
 It also has ``qemu-armv8a-vhost-i2c`` and ``qemu-armv8a-vhost-spi``
@@ -1663,6 +1685,31 @@ starts at ``CONFIG_START_YEAR`` until NTP sets it).
 ``test_tls_handshake_lossy`` adds a netem qdisc to ``tl-br0`` (host to
 node) and redirects the bridge's ingress (node to host) to ``ifb``
 device ``tl-ifb0`` with the same netem qdisc.
+
+Web servers (web, web-mmap, web-classic)
+----------------------------------------
+
+One node on ``tl-br0`` with node0's IPv4 address (``tl-tap0``), the
+client is the host. The document root is ``/web/www``: ``f`` is a tmpfs
+filled over TFTP, ``cgi-bin`` a binfs; ``/web/priv`` is outside of it.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Defconfig
+     - Port 80 (``webtl``)
+     - Port 8080 (``thttpd``)
+   * - ``web``
+     - ``HTTPD_SENDFILE``, keep-alive, 3 s receive timeout
+     - 1024-byte I/O buffer, no ``SCHED_CHILD_STATUS``
+   * - ``web-mmap``
+     - ``HTTPD_MMAP``, scripts, chunked transfer coding
+     - default I/O buffer (256 bytes), ``SCHED_CHILD_STATUS``
+   * - ``web-classic``
+     - ``HTTPD_CLASSIC``, files of ``apps/examples/webserver``, scripts
+     - --
+
+``NXINIT`` needs ``SCHED_CHILD_STATUS``, so ``web`` starts ``nsh_main``.
 
 RPMSG pair (rpmsg)
 ------------------

@@ -189,3 +189,15 @@ sessions:
     confpath: ntfc/configs/qemu-intel64/ppp/config.yaml
     testpath: ntfc/tests/ppp
     resources: [ttyTL0]
+  - name: "qemu-intel64-web"
+    confpath: ntfc/configs/qemu-intel64/web/config.yaml
+    testpath: ntfc/tests/web
+    resources: [tl-br0]
+  - name: "qemu-intel64-web-mmap"
+    confpath: ntfc/configs/qemu-intel64/web-mmap/config.yaml
+    testpath: ntfc/tests/webscript
+    resources: [tl-br0]
+  - name: "qemu-intel64-web-classic"
+    confpath: ntfc/configs/qemu-intel64/web-classic/config.yaml
+    testpath: ntfc/tests/webscript
+    resources: [tl-br0]
