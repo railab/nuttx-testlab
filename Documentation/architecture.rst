@@ -473,7 +473,9 @@ PASS. It uses only POSIX calls, so it works on any file system::
    fstl deep <dir> <depth>
    fstl err <op> <path> [path2] <ERRNO[|ERRNO]|OK>
    fstl mount <fstype> <target> <data> <ERRNO|OK>
+   fstl mountdev <dev> <fstype> <target> <data> <ERRNO|OK>
    fstl umount <target> <ERRNO|OK>
+   fstl fdkeep <unlink|rename> <path> <path2>
    fstl exec <path|name> <status|ERRNO> [args...]
 
 - Pattern: the 4-byte word at offset ``w`` (multiple of 4) is
@@ -490,6 +492,9 @@ PASS. It uses only POSIX calls, so it works on any file system::
   write/read it (``write``/``read``, ``pwrite``/``pread``,
   ``fwrite``/``fread``), ``piperdwrite``/``pipewrread`` use the wrong
   end of a pipe.
+- ``fdkeep`` keeps a file open over ``unlink`` (and a new ``path2``) or
+  ``rename``; the descriptor must still read the old data and
+  ``fstat()`` it.
 - ``conc`` runs ``n`` threads that each write and read back
   ``<dir>/conc<i>.bin`` (seed ``i + 1``); ``exec`` runs a program with
   ``posix_spawn`` (``posix_spawnp`` for a name) and checks its exit
@@ -1331,6 +1336,24 @@ registers ``/dev/smart0``. ``boards/sim/sim/sim/configs/hostfs``:
 ``sim-smartfs``, ``qemu-armv8a-littlefs``, ``rv-virt-littlefs`` and
 ``qemu-intel64-littlefs`` run ``ntfc/tests/fs/test_fs_flash.py``; ``sim-hostfs`` runs
 ``ntfc/tests/fs/test_fs_hostfs.py``.
+
+ext2/3/4 (lwext4)
+-----------------
+
+``testenv/ext4.sh {start|stop|status}`` creates
+``build/ext4/<target>-ext4/disk0.img`` (64 MiB) for each
+``ntfc/configs/<target>/ext4`` that gives QEMU a virtio-blk disk. Each
+test remakes the file system in that image with the host ``mke2fs -d``,
+the node mounts it at ``/mnt/ext4`` and the host checks it after umount
+with ``e2fsck``, ``debugfs`` and ``dumpe2fs``
+(``ntfc/tests/_ext4_common.py``). On the simulator the image is on
+hostfs and attached to ``/dev/loop0``.
+
+Defconfigs ``boards/<arch>/<chip>/<board>/configs/ext4``: ``fstl``,
+``FS_LWEXT4``, ``FS_LARGEFILE``, ``FS_PERMISSION``, ``FS_LINKS``,
+``NAME_MAX=255`` and ``DRIVERS_VIRTIO_BLK`` (QEMU) or ``DEV_LOOP`` with
+``FS_HOSTFS`` (sim). Sessions ``sim-ext4``, ``qemu-armv8a-ext4``,
+``qemu-intel64-ext4`` and ``rv-virt-ext4`` run ``ntfc/tests/ext4``.
 
 Host disks and entropy files (virtio-blk-rng)
 ---------------------------------------------

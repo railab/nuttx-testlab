@@ -131,6 +131,9 @@ static void fstl_usage(FAR const char *progname)
           "         fchdir\n"
           "  path   <path>              F_GETPATH\n"
           "  mount  <fstype> <target> <data> <ERRNO|OK>\n"
+          "  mountdev <dev> <fstype> <target> <data> <ERRNO|OK>\n"
+          "  fdkeep <unlink|rename> <path> <path2>  use an open file\n"
+          "         after unlink() and a new path2, or after rename()\n"
           "  umount <target> <ERRNO|OK>\n"
           "  exec   <path|name> <status|ERRNO> [args...]\n"
           "  lock   <case> <path>       fcntl() record locks, case:\n"
@@ -475,7 +478,15 @@ int main(int argc, FAR char *argv[])
     }
   else if (strcmp(check, "mount") == 0 && nargs == 4)
     {
-      ret = fstl_mount(args[0], args[1], args[2], args[3]);
+      ret = fstl_mount(NULL, args[0], args[1], args[2], args[3]);
+    }
+  else if (strcmp(check, "mountdev") == 0 && nargs == 5)
+    {
+      ret = fstl_mount(args[0], args[1], args[2], args[3], args[4]);
+    }
+  else if (strcmp(check, "fdkeep") == 0 && nargs == 3)
+    {
+      ret = fstl_fdkeep(args[0], args[1], args[2]);
     }
   else if (strcmp(check, "lock") == 0 && nargs == 2)
     {

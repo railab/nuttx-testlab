@@ -689,3 +689,69 @@ fail:
          fstl_errname(errno));
   return -1;
 }
+
+/* fdkeep <unlink|rename> <path> <path2>: write the pattern of seed 1 to
+ * path and open it.  "unlink" removes path and writes the pattern of seed 2
+ * to path2, "rename" moves path to path2.  The open descriptor must still
+ * read the pattern of seed 1 and fstat() it with st_nlink 0 ("unlink") or 1
+ * ("rename").
+ */
+
+int fstl_fdkeep(FAR const char *op, FAR const char *path,
+                FAR const char *path2)
+{
+  bool unlinked = strcmp(op, "unlink") == 0;
+  uint8_t buf[FSTL_REFS_SIZE];
+  FAR const char *data = "bad";
+  struct stat st;
+  int errcode = 0;
+  ssize_t nread;
+  int ret = -1;
+  int fd;
+
+  memset(&st, 0, sizeof(st));
+  unlink(path);
+  unlink(path2);
+  if (fstl_writefile(path, 1) < 0 || (fd = open(path, O_RDONLY)) < 0)
+    {
+      printf("fstl: FAIL fdkeep setup errno=%s\n", fstl_errname(errno));
+      return -1;
+    }
+
+  if (unlinked ? unlink(path) < 0 || fstl_writefile(path2, 2) < 0 :
+                 rename(path, path2) < 0)
+    {
+      printf("fstl: FAIL fdkeep %s errno=%s\n", op, fstl_errname(errno));
+      close(fd);
+      return -1;
+    }
+
+  nread = pread(fd, buf, sizeof(buf), 0);
+  if (nread == sizeof(buf) &&
+      fstl_check(buf, sizeof(buf), 0, 1) == sizeof(buf))
+    {
+      data = "old";
+    }
+  else if (nread == sizeof(buf) &&
+           fstl_check(buf, sizeof(buf), 0, 2) == sizeof(buf))
+    {
+      data = "new";
+    }
+
+  if (fstat(fd, &st) < 0)
+    {
+      errcode = errno;
+    }
+
+  close(fd);
+  if (strcmp(data, "old") == 0 && errcode == 0 &&
+      st.st_nlink == (unlinked ? 0 : 1) && st.st_size == sizeof(buf))
+    {
+      ret = OK;
+    }
+
+  printf("fstl: %s fdkeep data=%s fstat=%s nlink=%u size=%lld\n",
+         ret == OK ? "PASS" : "FAIL", data, fstl_errname(errcode),
+         (unsigned int)st.st_nlink, (long long)st.st_size);
+  return ret;
+}

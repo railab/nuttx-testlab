@@ -911,10 +911,11 @@ int fstl_path(FAR const char *path)
   return OK;
 }
 
-int fstl_mount(FAR const char *fstype, FAR const char *target,
-               FAR const char *data, FAR const char *expect)
+int fstl_mount(FAR const char *source, FAR const char *fstype,
+               FAR const char *target, FAR const char *data,
+               FAR const char *expect)
 {
-  int ret = mount(NULL, target, fstype, 0, data);
+  int ret = mount(source, target, fstype, 0, data);
 
   return fstl_expect("mount", fstype, ret < 0 ? errno : 0, expect);
 }

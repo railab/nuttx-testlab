@@ -159,3 +159,6 @@ sessions:
     confpath: ntfc/configs/qemu-intel64/can-gw/config.yaml
     testpath: ntfc/tests/cangw
     resources: [can0]
+  - name: "qemu-intel64-ext4"
+    confpath: ntfc/configs/qemu-intel64/ext4/config.yaml
+    testpath: ntfc/tests/ext4

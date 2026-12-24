@@ -86,8 +86,9 @@ int fstl_deep(FAR const char *dir, int depth);
 int fstl_fillrm(FAR const char *dir, int count);
 int fstl_err(int argc, FAR char *argv[]);
 int fstl_path(FAR const char *path);
-int fstl_mount(FAR const char *fstype, FAR const char *target,
-               FAR const char *data, FAR const char *expect);
+int fstl_mount(FAR const char *source, FAR const char *fstype,
+               FAR const char *target, FAR const char *data,
+               FAR const char *expect);
 int fstl_umount(FAR const char *target, FAR const char *expect);
 int fstl_exec(int argc, FAR char *argv[]);
 
@@ -112,6 +113,8 @@ int fstl_procrd(int argc, FAR char *argv[]);
 int fstl_cwdexec(int argc, FAR char *argv[]);
 int fstl_cwdmv(FAR const char *dir);
 int fstl_cwdumount(FAR const char *mnt);
+int fstl_fdkeep(FAR const char *op, FAR const char *path,
+                FAR const char *path2);
 
 /* Device node checks (fstl_dev.c) */
 

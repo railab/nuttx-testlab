@@ -150,3 +150,6 @@ sessions:
     confpath: ntfc/configs/qemu-armv8a/can-gw-periodic/config.yaml
     testpath: ntfc/tests/cangw
     resources: [can0]
+  - name: "qemu-armv8a-ext4"
+    confpath: ntfc/configs/qemu-armv8a/ext4/config.yaml
+    testpath: ntfc/tests/ext4

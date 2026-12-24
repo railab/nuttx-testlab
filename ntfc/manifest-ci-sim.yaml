@@ -93,3 +93,6 @@ sessions:
     confpath: ntfc/configs/sim/gai/config.yaml
     testpath: ntfc/tests/gai
     resources: [tl-br0]
+  - name: "sim-ext4"
+    confpath: ntfc/configs/sim/ext4/config.yaml
+    testpath: ntfc/tests/ext4

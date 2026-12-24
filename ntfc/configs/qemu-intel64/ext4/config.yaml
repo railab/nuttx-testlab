@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config:
+  cwd: './external'
+  build_dir: './build/qemu-intel64/ext4'
+
+product:
+  name: "qemu-intel64-ext4"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      line_buffered: true
+      boot_timeout: 30
+      exec_path: 'qemu-system-x86_64'
+      exec_args: '-m 1G -cpu host -enable-kvm -nographic
+                  -chardev stdio,id=con,mux=on,logfile=build/ext4/qemu-intel64-ext4/console.log
+                  -serial chardev:con -mon chardev=con,mode=readline
+                  -drive file=build/ext4/qemu-intel64-ext4/disk0.img,if=none,format=raw,id=tld0
+                  -device virtio-blk-pci,drive=tld0'
+      defconfig: '../../boards/x86_64/qemu/qemu-intel64/configs/ext4'

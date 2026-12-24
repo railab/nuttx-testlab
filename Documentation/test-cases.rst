@@ -3748,6 +3748,89 @@ QEMU console log. Sessions: ``sim-littlefs``, ``sim-smartfs``,
        the volume mounts without formatting and every file holds at
        least the bytes reported synced.
 
+``ext4`` module
+---------------
+
+Source: ``ntfc/tests/ext4/test_ext4.py``. lwext4 against e2fsprogs: the
+host makes each file system, the node mounts it at ``/mnt/ext4``, the
+host checks what the node wrote with ``e2fsck``, ``debugfs`` and
+``dumpe2fs``. Virtio-blk on QEMU, a loop device on hostfs on the
+simulator; the power loss tests need QEMU. Sessions: ``sim-ext4``,
+``qemu-armv8a-ext4``, ``qemu-intel64-ext4`` and ``rv-virt-ext4``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_ext4_read_host_files``
+     - Files of ``mke2fs -d`` (3 MiB, nested, 200-byte name) have the host's names, sizes and content; ext2 is mounted read only. ext4 (4 KiB and 1 KiB blocks), ext3, ext2.
+   * - ``test_ext4_read_hole``
+     - A hole of a sparse host file reads zeros.
+   * - ``test_ext4_mount_ext2_write``
+     - ext2 mounts read-write.
+   * - ``test_ext4_read_indexed_dir``
+     - 600 files of an ``e2fsck -D`` indexed directory are listed and found.
+   * - ``test_ext4_write_indexed_dir``
+     - 120 entries added to and some removed from an indexed directory; no ``e2fsck`` error.
+   * - ``test_ext4_symlink``
+     - Host links (relative, 86 bytes, ``..``, chain, to a directory, absolute) reach the file.
+   * - ``test_ext4_symlink_error``
+     - A loop gives ``ELOOP``, a dangling link ``ENOENT``.
+   * - ``test_ext4_symlink_created``
+     - A 59 and a 200 byte link made by the node in used blocks pass ``e2fsck``.
+   * - ``test_ext4_hard_links``
+     - Link counts and inode numbers of host and node links.
+   * - ``test_ext4_stat_host_inode``
+     - ``stat()`` gives mode, 16 and 32 bit owners, size, times and inode of ``debugfs stat``.
+   * - ``test_ext4_stat_root``
+     - ``stat()`` of the mount point gives inode 2.
+   * - ``test_ext4_change_attributes``
+     - ``chmod``, ``chown`` and ``utimens`` reach the inode.
+   * - ``test_ext4_create_mode``
+     - New file and directory have the mode of the call.
+   * - ``test_ext4_create_times``
+     - New inodes carry the current time.
+   * - ``test_ext4_write_checked_by_host``
+     - Create, append, truncate, remove, rename and link: ``e2fsck -fn`` passes and ``debugfs rdump`` equals the same operations on the host.
+   * - ``test_ext4_mkdir``
+     - Eight directories made after 2000 files were listed pass ``e2fsck``, then hold a file.
+   * - ``test_ext4_rmdir``
+     - An empty host directory is removed.
+   * - ``test_ext4_remove_error``
+     - ``rmdir`` of a directory with content, ``rename`` of a directory over it and ``unlink`` of a directory fail and remove nothing.
+   * - ``test_ext4_rename_directory``
+     - A directory moved to another parent passes ``e2fsck``.
+   * - ``test_ext4_open_file_kept``
+     - An open file stays readable and ``fstat()``-able after ``unlink`` and ``rename``.
+   * - ``test_ext4_write_hole``
+     - A write beyond the end leaves a hole of zeros.
+   * - ``test_ext4_large_file``
+     - A 5 GiB sparse file is read around 4 GiB and appended to.
+   * - ``test_ext4_large_file_stat``
+     - ``st_size`` of the 5 GiB file.
+   * - ``test_ext4_no_space``
+     - A full file system gives ``ENOSPC``; the space is free again after ``rm``.
+   * - ``test_ext4_statfs``
+     - ``statfs()`` gives the superblock counts.
+   * - ``test_ext4_read_only_mount``
+     - With data ``ro`` changes fail with ``EROFS`` and the image keeps every byte.
+   * - ``test_ext4_read_only_open``
+     - ``open()`` for writing fails with ``EROFS``.
+   * - ``test_ext4_mount_rdonly_flag``
+     - ``mount -o ro`` (``MS_RDONLY``) mounts read only.
+   * - ``test_ext4_journal_replay``
+     - A transaction written with ``debugfs journal_write`` is replayed by the mount.
+   * - ``test_ext4_journal_sequence``
+     - The journal transaction ID grows with every clean umount.
+   * - ``test_ext4_power_loss_append``
+     - QEMU killed 6 times during fsynced appends: ``e2fsck`` passes after journal replay and synced bytes are there.
+   * - ``test_ext4_power_loss_rename``
+     - QEMU killed 6 times while ``rename()`` replaces a file: the file is one whole version.
+   * - ``test_ext4_persistence``
+     - Files survive umount and mount.
+
 ``fs`` host-made images
 -----------------------
 
