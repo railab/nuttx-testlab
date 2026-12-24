@@ -1,0 +1,29 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_RPCHARTL
+	tristate "rpchartl: rpmsg character device test tool"
+	default n
+	depends on RPMSG_CHAR
+	---help---
+		Creates rpmsg character device endpoints and checks read,
+		write, poll and destroy against an echo server on the other
+		core, ending with one PASS/FAIL verdict line.
+
+if TESTLAB_RPCHARTL
+
+config TESTLAB_RPCHARTL_PROGNAME
+	string "Program name"
+	default "rpchartl"
+
+config TESTLAB_RPCHARTL_PRIORITY
+	int "rpchartl task priority"
+	default 100
+
+config TESTLAB_RPCHARTL_STACKSIZE
+	int "rpchartl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif

@@ -4248,6 +4248,141 @@ Sessions: ``qemu-armv8a-mrouter``, ``rv-virt-mrouter``,
    * - ``test_mrouter_alias_table_full``
      - A third alias (table full) leaves the other addresses.
 
+``crypto`` module
+-----------------
+
+Source: ``ntfc/tests/crypto/test_virtio_crypto.py``. Sessions
+``qemu-armv8a-virtio-crypto``, ``qemu-intel64-virtio-crypto`` and
+``rv-virt-virtio-crypto``: QEMU's built-in cryptodev backend serves a
+virtio-crypto device; ``cryptotl`` (``apps/cryptotl``) uses
+``/dev/crypto`` and QEMU's ``query-stats`` counters show what the device
+served.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_virtio_crypto_encrypt``
+     - SP 800-38A CBC (F.2) and CTR (F.5) with 128, 192 and 256 bit
+       keys give the published ciphertext; the device served 64 bytes.
+   * - ``test_virtio_crypto_decrypt``
+     - The same vectors decrypt to the plaintext on the device.
+   * - ``test_virtio_crypto_cbc_chaining``
+     - One block per request (``COP_FLAG_UPDATE``) gives the same
+       result as one request.
+   * - ``test_virtio_crypto_in_place``
+     - Source and destination in one buffer.
+   * - ``test_virtio_crypto_interleaved_sessions``
+     - Three CBC sessions used block by block in turn keep their own
+       key and chain.
+   * - ``test_virtio_crypto_session_churn``
+     - 600 sessions created, used and destroyed; more than the backend
+       holds at once.
+   * - ``test_virtio_crypto_parallel``
+     - Four threads with different modes and keys, 100 requests each,
+       every result correct.
+   * - ``test_virtio_crypto_one_session_both_ways``
+     - One session encrypts and then decrypts (``crypt_op.op``).
+   * - ``test_virtio_crypto_large``
+     - 4, 64 and 512 KiB: one request equals 1 KiB chained requests and
+       decrypts back; byte counters match.
+   * - ``test_virtio_crypto_invalid_request``
+     - A 120 bit key and a 15 byte CBC request fail; the next request
+       works.
+   * - ``test_virtio_crypto_unoffered_service``
+     - A SHA-256 or HMAC session, which the device does not offer, fails;
+       the device keeps serving AES.
+
+``rpproxy`` modules
+-------------------
+
+Source: ``ntfc/tests/rpproxy/``. Sessions ``qemu-armv8a-rpproxy`` and
+``qemu-intel64-rpproxy``: two QEMU
+nodes (rptun over ivshmem). Node 0 owns a virtio I2C bus, a virtio
+SPI controller (``_vhost_user.py``) and the software crypto driver and
+exports them (``rpdrvtl server``, ``apps/rpdrvtl``); node 1 registers the
+RPMsg proxies (``rpdrvtl client``) and uses them with ``i2ctl``,
+``spitl`` and ``cryptotl -r``. The device logs show what reached the bus.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_rpproxy_i2c_write``
+     - A 63 byte write from node 1 reaches the EEPROM unchanged.
+   * - ``test_rpproxy_i2c_write_read``
+     - A write-read transfer stays one group on the bus; 64 bytes read.
+   * - ``test_rpproxy_i2c_ten_bit_address``
+     - A 10-bit address transfer reaches the 10-bit EEPROM.
+   * - ``test_rpproxy_i2c_absent_device``
+     - An absent address gives node 1 the errno node 0 gets; the next
+       transfer works.
+   * - ``test_rpproxy_spi_full_duplex``
+     - 64 bytes exchanged and looped back.
+   * - ``test_rpproxy_spi_half_duplex_write``
+     - Write without receive.
+   * - ``test_rpproxy_spi_half_duplex_read``
+     - Read without transmit.
+   * - ``test_rpproxy_spi_transfer_params``
+     - Chip select, mode, word size and frequency reach the device.
+   * - ``test_rpproxy_spi_sequence``
+     - A three transfer sequence with deselect between transfers.
+   * - ``test_rpproxy_crypto_cbc``
+     - SP 800-38A F.2 encrypt and decrypt on the other core.
+   * - ``test_rpproxy_crypto_cbc_chaining``
+     - One block per request gives the same result.
+   * - ``test_rpproxy_crypto_interleaved_sessions``
+     - Three remote sessions used in turn.
+   * - ``test_rpproxy_crypto_session_churn``
+     - 100 sessions in turn, with 8 client slots.
+   * - ``test_rpproxy_crypto_parallel``
+     - Four threads at once, every result correct.
+   * - ``test_rpproxy_crypto_large``
+     - 1, 4 and 64 KiB requests, one-shot equal to chained.
+   * - ``test_rpproxy_crypto_digest``
+     - SHA-256 and HMAC-SHA-256 fed in two requests.
+   * - ``test_rpproxy_crypto_one_session_both_ways``
+     - One remote session encrypts and then decrypts.
+   * - ``test_rpproxy_crypto_invalid_request``
+     - A 120 bit key is refused; the session after it works.
+   * - ``test_rpproxy_crypto_partial_block``
+     - A 15 byte AES-CBC request is refused.
+
+The same session runs the rpmsg character device tests
+(``ntfc/tests/rpproxy/test_rpmsg_char.py``, ``apps/rpchartl``): node 1
+against an echo server on node 0, expectations from Linux
+``rpmsg_char``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_rpmsg_char_message_boundaries``
+     - Each read returns one message of 1, 100 and 400 bytes.
+   * - ``test_rpmsg_char_short_read_discards``
+     - A short read drops the rest of the message.
+   * - ``test_rpmsg_char_nonblock_read``
+     - ``EAGAIN`` on an empty queue with ``O_NONBLOCK``.
+   * - ``test_rpmsg_char_poll``
+     - ``POLLIN`` only while a message is queued.
+   * - ``test_rpmsg_char_two_readers``
+     - Two blocked readers get one message each.
+   * - ``test_rpmsg_char_burst_in_order``
+     - 50 queued messages read back in order.
+   * - ``test_rpmsg_char_oversized_write``
+     - ``EMSGSIZE`` for a message larger than an rpmsg buffer.
+   * - ``test_rpmsg_char_destroy_wakes_reader``
+     - ``RPMSG_DESTROY_EPT_IOCTL`` ends a blocked read with ``EPIPE``
+       and removes the node.
+   * - ``test_rpmsg_char_release``
+     - ``RPMSG_RELEASE_DEV_IOCTL`` removes the node.
+
 ``cyphal`` module
 -----------------
 

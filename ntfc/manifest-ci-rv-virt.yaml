@@ -113,3 +113,6 @@ sessions:
   - name: "rv-virt-ext4"
     confpath: ntfc/configs/rv-virt/ext4/config.yaml
     testpath: ntfc/tests/ext4
+  - name: "rv-virt-virtio-crypto"
+    confpath: ntfc/configs/rv-virt/virtio-crypto/config.yaml
+    testpath: ntfc/tests/crypto

@@ -1062,16 +1062,18 @@ def main() -> int:
 class VhostCtl:
     """Test-side client of the back-end control socket."""
 
-    def __init__(self, node: int = 0) -> None:
+    def __init__(self, node: int = 0, device: str = "") -> None:
         """Connect to the ``--ctl`` socket of a product's wrapper.
 
         :param node: product index
+        :param device: ``--device`` of the wrapper, for a product with
+            more than one
         """
         import pytest  # the wrapper runs without pytest
 
-        product = pytest.products[node] if node else pytest.product
-        args = str(product.core(0).conf.exec_args)
-        found = re.search(r"--ctl\s+(\S+)", args)
+        args = str(pytest.products[node].core(0).conf.exec_args)
+        start = rf"--device\s+{device}\b.*?" if device else ""
+        found = re.search(start + r"--ctl\s+(\S+)", args, re.DOTALL)
         assert found, f"no --ctl in {args!r}"
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.settimeout(TIMEOUT)

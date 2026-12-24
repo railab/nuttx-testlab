@@ -1,0 +1,29 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_RPDRVTL
+	tristate "rpdrvtl: RPMsg driver proxy setup"
+	default n
+	depends on RPMSG
+	---help---
+		Creates the RPMsg I2C, SPI and crypto proxy clients and
+		exports the local VirtIO I2C and SPI buses or the local crypto
+		drivers to the other core.
+
+if TESTLAB_RPDRVTL
+
+config TESTLAB_RPDRVTL_PROGNAME
+	string "Program name"
+	default "rpdrvtl"
+
+config TESTLAB_RPDRVTL_PRIORITY
+	int "rpdrvtl task priority"
+	default 100
+
+config TESTLAB_RPDRVTL_STACKSIZE
+	int "rpdrvtl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif

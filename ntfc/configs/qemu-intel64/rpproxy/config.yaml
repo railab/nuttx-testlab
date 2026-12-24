@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# Both nodes map the same ivshmem file. Node 0 (rptun master) boots first
+# and starts from a new, zeroed file each time. Node 0 also owns a virtio
+# I2C adapter and SPI controller, served by _vhost_user.py.
+
+config:
+  cwd: './external'
+  build_dir: './build/qemu-intel64/rpproxy'
+
+product0:
+  name: "intel64-rpproxy-node0"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      boot_timeout: 30
+      line_buffered: true
+      exec_path: 'python3'
+      exec_args: 'ntfc/tests/_vhost_user.py --device i2c
+                  --socket /tmp/tl-vu-rpproxy-intel64-i2c.sock --ctl /tmp/tl-vu-rpproxy-intel64-i2c.ctl
+                  -- python3 ntfc/tests/_vhost_user.py --device spi
+                  --socket /tmp/tl-vu-rpproxy-intel64-spi.sock --ctl /tmp/tl-vu-rpproxy-intel64-spi.ctl
+                  -- sh -c "rm -f /dev/shm/tl-rpproxy-intel64;
+                  exec /opt/qemu-11/bin/qemu-system-x86_64 -kernel $IMAGE_ELF
+                  -m 1G -cpu host -enable-kvm -nographic -serial mon:stdio
+                  -device ivshmem-plain,memdev=tlshm,addr=0xb
+                  -object memory-backend-file,id=tlshm,share=yes,size=4M,mem-path=/dev/shm/tl-rpproxy-intel64
+                  -machine memory-backend=mem
+                  -object memory-backend-memfd,id=mem,size=1G,share=on
+                  -chardev socket,id=vui2c,path=/tmp/tl-vu-rpproxy-intel64-i2c.sock
+                  -device vhost-user-i2c-pci,chardev=vui2c
+                  -chardev socket,id=vuspi,path=/tmp/tl-vu-rpproxy-intel64-spi.sock
+                  -device vhost-user-spi-pci,chardev=vuspi"'
+      defconfig: '../../boards/x86_64/qemu/qemu-intel64/configs/rpproxy-node0'
+
+product1:
+  name: "intel64-rpproxy-node1"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      boot_timeout: 30
+      line_buffered: true
+      exec_path: 'qemu-system-x86_64'
+      exec_args: '-m 1G -cpu host -enable-kvm -nographic -serial mon:stdio
+                  -device ivshmem-plain,memdev=tlshm,addr=0xb
+                  -object memory-backend-file,id=tlshm,share=yes,size=4M,mem-path=/dev/shm/tl-rpproxy-intel64'
+      defconfig: '../../boards/x86_64/qemu/qemu-intel64/configs/rpproxy-node1'

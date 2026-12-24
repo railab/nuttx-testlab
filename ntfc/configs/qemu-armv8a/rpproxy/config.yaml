@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# Both nodes map the same ivshmem file. Node 0 (rptun master) boots first
+# and starts from a new, zeroed file each time. Node 0 also owns a virtio
+# I2C adapter and SPI controller, served by _vhost_user.py.
+
+config:
+  cwd: './external'
+  build_dir: './build/qemu-armv8a/rpproxy'
+
+product0:
+  name: "armv8a-rpproxy-node0"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      boot_timeout: 30
+      line_buffered: true
+      exec_path: 'python3'
+      exec_args: 'ntfc/tests/_vhost_user.py --device i2c
+                  --socket /tmp/tl-vu-rpproxy-i2c.sock --ctl /tmp/tl-vu-rpproxy-i2c.ctl
+                  -- python3 ntfc/tests/_vhost_user.py --device spi
+                  --socket /tmp/tl-vu-rpproxy-spi.sock --ctl /tmp/tl-vu-rpproxy-spi.ctl
+                  -- sh -c "rm -f /dev/shm/tl-rpproxy-armv8a;
+                  exec /opt/qemu-11/bin/qemu-system-aarch64 -kernel $IMAGE_ELF
+                  -cpu cortex-a53 -nographic
+                  -machine virt,virtualization=on,gic-version=3,memory-backend=mem
+                  -net none -chardev stdio,id=con,mux=on
+                  -serial chardev:con -mon chardev=con,mode=readline
+                  -device ivshmem-plain,memdev=tlshm,addr=0xb
+                  -object memory-backend-file,id=tlshm,share=yes,size=4M,mem-path=/dev/shm/tl-rpproxy-armv8a
+                  -m 128M -object memory-backend-memfd,id=mem,size=128M,share=on
+                  -global virtio-mmio.force-legacy=false
+                  -chardev socket,id=vui2c,path=/tmp/tl-vu-rpproxy-i2c.sock
+                  -device vhost-user-i2c-device,chardev=vui2c
+                  -chardev socket,id=vuspi,path=/tmp/tl-vu-rpproxy-spi.sock
+                  -device vhost-user-spi-device,chardev=vuspi"'
+      defconfig: '../../boards/arm64/qemu/qemu-armv8a/configs/rpproxy-node0'
+
+product1:
+  name: "armv8a-rpproxy-node1"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      boot_timeout: 30
+      line_buffered: true
+      exec_path: 'qemu-system-aarch64'
+      exec_args: '-cpu cortex-a53 -nographic
+                  -machine virt,virtualization=on,gic-version=3
+                  -net none -chardev stdio,id=con,mux=on
+                  -serial chardev:con -mon chardev=con,mode=readline
+                  -device ivshmem-plain,memdev=tlshm,addr=0xb
+                  -object memory-backend-file,id=tlshm,share=yes,size=4M,mem-path=/dev/shm/tl-rpproxy-armv8a'
+      defconfig: '../../boards/arm64/qemu/qemu-armv8a/configs/rpproxy-node1'

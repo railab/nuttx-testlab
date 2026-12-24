@@ -162,3 +162,9 @@ sessions:
   - name: "qemu-intel64-ext4"
     confpath: ntfc/configs/qemu-intel64/ext4/config.yaml
     testpath: ntfc/tests/ext4
+  - name: "qemu-intel64-virtio-crypto"
+    confpath: ntfc/configs/qemu-intel64/virtio-crypto/config.yaml
+    testpath: ntfc/tests/crypto
+  - name: "qemu-intel64-rpproxy"
+    confpath: ntfc/configs/qemu-intel64/rpproxy/config.yaml
+    testpath: ntfc/tests/rpproxy

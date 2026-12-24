@@ -1,0 +1,29 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_CRYPTOTL
+	tristate "cryptotl: /dev/crypto test tool"
+	default n
+	depends on CRYPTO_CRYPTODEV
+	---help---
+		Runs AES, hash and HMAC requests with published test vectors
+		through /dev/crypto, prints the results and ends with one
+		PASS/FAIL verdict line.
+
+if TESTLAB_CRYPTOTL
+
+config TESTLAB_CRYPTOTL_PROGNAME
+	string "Program name"
+	default "cryptotl"
+
+config TESTLAB_CRYPTOTL_PRIORITY
+	int "cryptotl task priority"
+	default 100
+
+config TESTLAB_CRYPTOTL_STACKSIZE
+	int "cryptotl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif

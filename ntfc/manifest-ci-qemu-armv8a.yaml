@@ -153,3 +153,9 @@ sessions:
   - name: "qemu-armv8a-ext4"
     confpath: ntfc/configs/qemu-armv8a/ext4/config.yaml
     testpath: ntfc/tests/ext4
+  - name: "qemu-armv8a-virtio-crypto"
+    confpath: ntfc/configs/qemu-armv8a/virtio-crypto/config.yaml
+    testpath: ntfc/tests/crypto
+  - name: "qemu-armv8a-rpproxy"
+    confpath: ntfc/configs/qemu-armv8a/rpproxy/config.yaml
+    testpath: ntfc/tests/rpproxy

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# QEMU's built-in cryptodev backend serves the virtio-crypto device; the
+# tests read its operation counters over QMP.
+
+config:
+  cwd: './external'
+  build_dir: './build/qemu-intel64/virtio-crypto'
+
+product:
+  name: "qemu-intel64-virtio-crypto"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      line_buffered: true
+      boot_timeout: 30
+      exec_path: 'qemu-system-x86_64'
+      exec_args: '-m 1G -cpu host -enable-kvm -nographic -serial mon:stdio
+                  -object cryptodev-backend-builtin,id=tlcd
+                  -device virtio-crypto-pci,cryptodev=tlcd
+                  -qmp unix:/tmp/tl-crypto-qemu-intel64.sock,server=on,wait=off'
+      defconfig: '../../boards/x86_64/qemu/qemu-intel64/configs/virtio-crypto'

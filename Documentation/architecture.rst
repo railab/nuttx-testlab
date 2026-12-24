@@ -775,6 +775,35 @@ check per call on a mounted file system::
 - SQLite's error log goes to the console as ``sqltl: log <rc> <msg>``.
 - Verdict: ``sqltl: PASS|FAIL <check> ...``; exit 0 on PASS.
 
+``apps/cryptotl``
+~~~~~~~~~~~~~~~~~
+
+``cryptotl`` (``CONFIG_TESTLAB_CRYPTOTL``) sends requests with published
+test vectors through ``/dev/crypto``::
+
+   cryptotl [-r] kat cbc128|cbc192|cbc256|ctr128|ctr192|ctr256 enc|dec
+            [step] [inplace]
+   cryptotl [-r] hash sha256|hmac256
+   cryptotl [-r] sessions count | interleave | bad
+   cryptotl [-r] threads iterations | big bytes
+
+``-r`` asks for a driver of a remote core (``CRYPTOCAP_F_REMOTE``).
+Results are printed as ``cryptotl: <name>=<value>``; verdict
+``cryptotl: PASS|FAIL <mode>``.
+
+``apps/rpdrvtl``, ``apps/rpchartl``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``rpdrvtl server`` exports the VirtIO I2C bus, the SPI controller and the
+crypto drivers over RPMsg; ``rpdrvtl client <cpu>`` registers the proxies
+as ``/dev/i2c0``, ``/dev/spi0`` and a crypto driver.
+
+``rpchartl <cpu> <name> <mode>`` creates ``/dev/rpmsg-<name>``. ``serve``
+echoes messages (``two`` and ``burst`` are answered with messages of its
+own); ``boundaries``, ``truncate``, ``nonblock``, ``poll``, ``readers``,
+``burst``, ``oversize`` and ``destroy`` run one check against it;
+``release`` removes the device. Verdict ``rpchartl: PASS|FAIL <mode>``.
+
 ``apps/rpsocktl``
 ~~~~~~~~~~~~~~~~~
 
@@ -1031,6 +1060,11 @@ targets also have ``<target>-router``
 see `RPMSG pair (rpmsg)`_.
 It also has ``qemu-armv8a-vhost-i2c`` and ``qemu-armv8a-vhost-spi``
 (``ntfc/tests/vhost``), see `vhost pair (vhost-i2c, vhost-spi)`_.
+``qemu-armv8a`` and ``qemu-intel64`` also have ``<target>-rpproxy``
+(``ntfc/tests/rpproxy``), see `RPMsg driver proxies (rpproxy)`_.
+``qemu-armv8a``, ``rv-virt`` and ``qemu-intel64`` also have
+``<target>-virtio-crypto`` (``ntfc/tests/crypto``), see `virtio crypto
+(virtio-crypto)`_.
 ``qemu-armv8a``, ``rv-virt`` and ``qemu-intel64`` also have
 ``<target>-ip-autoconf`` (``ntfc/tests/ip/test_ip_autoconf.py``,
 ``resources: [tl-br0]``): node0 of ``ip-pair`` alone, defconfig
@@ -1518,6 +1552,41 @@ virtio device: ``DRIVERS_VHOST_I2C``/``SPI`` forwards to its
 ``_vhost_user.py`` as in the `vhost-user devices (i2c, gpio, spi,
 rpmb)`_ sessions. Node 0 (``vhost-<bus>-node0``, ``"0:proxy:m"``) has no
 bus of its own and runs ``DRIVERS_VIRTIO_I2C``/``SPI`` and the tool.
+
+RPMsg driver proxies (rpproxy)
+------------------------------
+
+The same pair as ``rpmsg``, on ``qemu-armv8a`` and ``qemu-intel64``
+(PCI ``ivshmem-plain``), with ``/dev/shm/tl-rpproxy-<arch>``.
+Defconfigs ``rpproxy-node0`` and ``rpproxy-node1``. Node 0 runs QEMU
+under two ``_vhost_user.py`` wrappers (I2C and SPI, see `vhost-user
+devices (i2c, gpio, spi, rpmb)`_).
+
+.. list-table::
+   :header-rows: 1
+
+   * - Node
+     - Options
+   * - node0
+     - ``I2C_RPMSG_SERVER``, ``SPI_RPMSG_SERVER``,
+       ``CRYPTO_RPMSG_SERVER``, ``CRYPTO_SW_AES`` and
+       ``CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO``,
+       ``RPMSG_CHAR``,
+       ``DRIVERS_VIRTIO_I2C``, ``DRIVERS_VIRTIO_SPI``
+   * - node1
+     - ``I2C_RPMSG``, ``SPI_RPMSG``, ``CRYPTO_RPMSG``,
+       ``RPMSG_CHAR``
+
+No upstream board registers the I2C, SPI or crypto proxies, so
+``rpdrvtl`` calls their initialize functions.
+
+virtio crypto (virtio-crypto)
+-----------------------------
+
+QEMU runs ``-object cryptodev-backend-builtin`` and
+``virtio-crypto-device`` (``virtio-crypto-pci`` on ``qemu-intel64``) with
+a QMP socket; defconfigs ``configs/virtio-crypto``
+(``DRIVERS_VIRTIO_CRYPTO``, ``CRYPTO_CRYPTODEV``, ``CRYPTO_SW_AES``).
 
 vhost-user devices (i2c, gpio, spi, rpmb)
 -----------------------------------------
