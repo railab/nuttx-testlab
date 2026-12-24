@@ -44,30 +44,23 @@
 
 #define FSTL_KEY_INV   0x144cbc89u
 
-/* Version n of the renamed file holds FSTL_PL_SIZE(base, n) bytes */
-
-#define FSTL_PL_STEP   100
-#define FSTL_PL_SIZE(base, n) ((off_t)(base) + ((n) % 8) * FSTL_PL_STEP)
-
-#define FSTL_PL_BUFSIZE 512
-
 /****************************************************************************
- * Private Functions
+ * Public Functions
  ****************************************************************************/
 
 /* Print a progress line and wait until the console has sent it, so that
  * the line is out before the next file system operation starts.
  */
 
-static void fstl_report(FAR const char *what, long long value)
+void fstl_report(FAR const char *what, long long value)
 {
   printf("fstl: %s %lld\n", what, value);
   fflush(stdout);
   tcdrain(STDOUT_FILENO);
 }
 
-static int fstl_putall(int fd, FAR uint8_t *buf, off_t offset, off_t len,
-                       uint32_t seed)
+int fstl_putall(int fd, FAR uint8_t *buf, off_t offset, off_t len,
+                uint32_t seed)
 {
   off_t end = offset + len;
 
@@ -94,7 +87,7 @@ static int fstl_putall(int fd, FAR uint8_t *buf, off_t offset, off_t len,
  * number of good bytes or a negated errno.
  */
 
-static off_t fstl_getall(int fd, FAR uint8_t *buf, off_t len, uint32_t seed)
+off_t fstl_getall(int fd, FAR uint8_t *buf, off_t len, uint32_t seed)
 {
   off_t done = 0;
 
@@ -125,10 +118,6 @@ static off_t fstl_getall(int fd, FAR uint8_t *buf, off_t len, uint32_t seed)
 
   return done;
 }
-
-/****************************************************************************
- * Public Functions
- ****************************************************************************/
 
 /* dirents <dir>: the entries of a directory with the type readdir() and
  * lstat() give them; rewinddir() gives the same number again.

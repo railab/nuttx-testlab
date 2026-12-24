@@ -63,34 +63,6 @@ struct fstl_ent_s
  * Private Functions
  ****************************************************************************/
 
-/* Check that the result of an operation matches the expected errno list
- * ("ENOENT", "EISDIR|EPERM" or "OK").  Prints the verdict.
- */
-
-static int fstl_expect(FAR const char *check, FAR const char *op,
-                       int errcode, FAR const char *expect)
-{
-  char list[64];
-  FAR char *save;
-  FAR char *name;
-
-  strlcpy(list, expect, sizeof(list));
-  for (name = strtok_r(list, "|", &save); name != NULL;
-       name = strtok_r(NULL, "|", &save))
-    {
-      if (fstl_errparse(name) == errcode)
-        {
-          printf("fstl: PASS %s %s errno=%s\n", check, op,
-                 fstl_errname(errcode));
-          return OK;
-        }
-    }
-
-  printf("fstl: FAIL %s %s errno=%s want=%s\n", check, op,
-         fstl_errname(errcode), expect);
-  return -1;
-}
-
 static bool fstl_type_ok(unsigned char type, mode_t mode)
 {
   switch (type)
@@ -236,6 +208,34 @@ static int fstl_mkdeep(FAR char *path, size_t size, FAR const char *dir,
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+/* Check that the result of an operation matches the expected errno list
+ * ("ENOENT", "EISDIR|EPERM" or "OK").  Prints the verdict.
+ */
+
+int fstl_expect(FAR const char *check, FAR const char *op,
+                int errcode, FAR const char *expect)
+{
+  char list[64];
+  FAR char *save;
+  FAR char *name;
+
+  strlcpy(list, expect, sizeof(list));
+  for (name = strtok_r(list, "|", &save); name != NULL;
+       name = strtok_r(NULL, "|", &save))
+    {
+      if (fstl_errparse(name) == errcode)
+        {
+          printf("fstl: PASS %s %s errno=%s\n", check, op,
+                 fstl_errname(errcode));
+          return OK;
+        }
+    }
+
+  printf("fstl: FAIL %s %s errno=%s want=%s\n", check, op,
+         fstl_errname(errcode), expect);
+  return -1;
+}
 
 /* readdir: entries match lstat (d_ino == st_ino != 0, d_type), no
  * duplicate name or inode, the end is reported as the end, rewinddir

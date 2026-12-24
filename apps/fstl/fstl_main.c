@@ -146,6 +146,25 @@ static void fstl_usage(FAR const char *progname)
           "  plwhole <path> <base>      one whole plrename version\n"
           "  plappend <path> <chunk>    append and fsync for ever (-s)\n"
           "  plprefix <path> <min>      first min bytes (-s)\n"
+          "  nxinit <mtd>               give an MTD device to NXFFS\n"
+          "  volctl <path> <reformat|optimize|integrity> <arg>\n"
+          "         <ERRNO|OK>          volume ioctl\n"
+          "  patch  <path> <size> <offset> <len>  overwrite a part,\n"
+          "         -b bytes at a time (-s), -a: check only\n"
+          "  gap    <path> <size> <gap> write past the end (-s)\n"
+          "  resize <path> <old> <new>  truncate() (-s)\n"
+          "  seekcur <path> <size>      offset after writes (-b -s)\n"
+          "  unlopen <path>             unlink of an open file\n"
+          "  renopen <old> <new>        rename of an open file\n"
+          "  fillvol <dir> <size>       files until ENOSPC (-n)\n"
+          "  chkvol <dir> <size>        first -n files of fillvol\n"
+          "  fillone <path>             one file until ENOSPC (-b -s)\n"
+          "  rewrite <path> <size> <n>  replace a file n times\n"
+          "  twowr  <path1> <path2> <size>  second writer waits\n"
+          "  dupwr  <path>              write through dup()\n"
+          "  packrd <path> <size>       FIOC_OPTIMIZE -b while reading\n"
+          "  umbusy <path> <mnt>        umount2 with an open file\n"
+          "  plnew  <dir> <base>        create files for ever\n"
           "  geom   <dev>               BIOC_GEOMETRY\n"
           "  devrd  <dev> <offset> <len> <ERRNO|OK>\n"
           "  devwr  <dev> <offset> <len> <stage> <ERRNO|OK>\n"
@@ -545,8 +564,12 @@ int main(int argc, FAR char *argv[])
     }
   else
     {
-      fstl_usage(argv[0]);
-      return EXIT_FAILURE;
+      ret = fstl_flash(check, nargs, args, &opts);
+      if (ret == -ENOSYS)
+        {
+          fstl_usage(argv[0]);
+          return EXIT_FAILURE;
+        }
     }
 
   return ret < 0 ? EXIT_FAILURE : EXIT_SUCCESS;

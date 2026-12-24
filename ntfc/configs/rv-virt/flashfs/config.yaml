@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config:
+  cwd: './external'
+  build_dir: './build/rv-virt/flashfs'
+
+product:
+  name: "rv-virt-flashfs"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      boot_timeout: 30
+      line_buffered: true
+      exec_path: 'qemu-system-riscv32'
+      exec_args: '-semihosting -M virt,aclint=on -cpu rv32 -smp 1
+                  -bios none -nographic
+                  -chardev stdio,id=con,mux=on,logfile=build/v9fs/rv-virt-flashfs.log
+                  -serial chardev:con -mon chardev=con,mode=readline
+                  -global virtio-mmio.force-legacy=false
+                  -fsdev local,id=tlfs,path=build/v9fs/rv-virt-flashfs,security_model=none
+                  -device virtio-9p-device,fsdev=tlfs,mount_tag=tlshare'
+      defconfig: '../../boards/risc-v/qemu-rv/rv-virt/configs/flashfs'

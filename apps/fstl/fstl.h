@@ -32,6 +32,19 @@
 #include <sys/types.h>
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* Version n of a power loss file holds FSTL_PL_SIZE(base, n) bytes */
+
+#define FSTL_PL_STEP    100
+#define FSTL_PL_SIZE(base, n) ((off_t)(base) + ((n) % 8) * FSTL_PL_STEP)
+
+/* Buffer of fstl_putall() and fstl_getall() */
+
+#define FSTL_PL_BUFSIZE 512
+
+/****************************************************************************
  * Public Types
  ****************************************************************************/
 
@@ -77,6 +90,8 @@ int fstl_offs(FAR const char *path);
 
 /* Name space checks (fstl_dir.c) */
 
+int fstl_expect(FAR const char *check, FAR const char *op, int errcode,
+                FAR const char *expect);
 int fstl_ls(FAR const char *dir, FAR const struct fstl_opts_s *opts);
 int fstl_stat(FAR const char *path);
 int fstl_statfs(FAR const char *path);
@@ -132,6 +147,10 @@ int fstl_lock(FAR const char *check, FAR const char *path);
 
 /* Storage media checks (fstl_media.c) */
 
+void fstl_report(FAR const char *what, long long value);
+int fstl_putall(int fd, FAR uint8_t *buf, off_t offset, off_t len,
+                uint32_t seed);
+off_t fstl_getall(int fd, FAR uint8_t *buf, off_t len, uint32_t seed);
 int fstl_dirents(FAR const char *dir, FAR const struct fstl_opts_s *opts);
 int fstl_oflag(FAR const char *how, FAR const char *path,
                FAR const char *expect);
@@ -141,5 +160,37 @@ int fstl_plappend(FAR const char *path, off_t chunk,
                   FAR const struct fstl_opts_s *opts);
 int fstl_plprefix(FAR const char *path, off_t min,
                   FAR const struct fstl_opts_s *opts);
+
+/* Flash file system checks (fstl_flash.c) */
+
+#ifdef CONFIG_FS_NXFFS
+int fstl_nxinit(FAR const char *mtd);
+#endif
+int fstl_volctl(FAR const char *path, FAR const char *cmd,
+                unsigned long arg, FAR const char *expect);
+int fstl_patch(FAR const char *path, off_t size, off_t offset, off_t len,
+               FAR const struct fstl_opts_s *opts);
+int fstl_gap(FAR const char *path, off_t size, off_t gap,
+             FAR const struct fstl_opts_s *opts);
+int fstl_resize(FAR const char *path, off_t old, off_t new,
+                FAR const struct fstl_opts_s *opts);
+int fstl_seekcur(FAR const char *path, off_t size,
+                 FAR const struct fstl_opts_s *opts);
+int fstl_unlopen(FAR const char *path);
+int fstl_renopen(FAR const char *old, FAR const char *new);
+int fstl_fillvol(FAR const char *dir, off_t size,
+                 FAR const struct fstl_opts_s *opts);
+int fstl_chkvol(FAR const char *dir, off_t size,
+                FAR const struct fstl_opts_s *opts);
+int fstl_fillone(FAR const char *path, FAR const struct fstl_opts_s *opts);
+int fstl_rewrite(FAR const char *path, off_t size, int count);
+int fstl_twowr(FAR const char *path1, FAR const char *path2, off_t size);
+int fstl_dupwr(FAR const char *path);
+int fstl_packrd(FAR const char *path, off_t size,
+                FAR const struct fstl_opts_s *opts);
+int fstl_umbusy(FAR const char *path, FAR const char *mnt);
+int fstl_plnew(FAR const char *dir, off_t base);
+int fstl_flash(FAR const char *check, int nargs, FAR char *args[],
+               FAR const struct fstl_opts_s *opts);
 
 #endif /* __APPS_FSTL_FSTL_H */

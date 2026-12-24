@@ -1275,7 +1275,7 @@ Host share (v9fs)
 
 ``testenv/v9fs.sh {start|stop|status}`` creates
 ``build/v9fs/<target>-<scenario>`` for each
-``ntfc/configs/<target>/v9fs*``; QEMU (started in the repo root) exports
+``ntfc/configs/<target>/v9fs*`` and ``flashfs``; QEMU (started in the repo root) exports
 it with ``-fsdev local,id=tlfs,path=...,security_model=none`` and mount
 tag ``tlshare``. ``security_model=none``
 keeps host modes and owners as they are, so the tests read them on the
@@ -1424,6 +1424,20 @@ Defconfigs ``boards/<arch>/<chip>/<board>/configs/ext4``: ``fstl``,
 ``NAME_MAX=255`` and ``DRIVERS_VIRTIO_BLK`` (QEMU) or ``DEV_LOOP`` with
 ``FS_HOSTFS`` (sim). Sessions ``sim-ext4``, ``qemu-armv8a-ext4``,
 ``qemu-intel64-ext4`` and ``rv-virt-ext4`` run ``ntfc/tests/ext4``.
+
+
+FLASH on a host file (flashfs)
+------------------------------
+
+``FILEMTD`` with ``MTD_LOOP`` (``lomtd``) makes an MTD device on a file
+that the host creates for each test: ``flash.img`` in a directory mounted
+with hostfs (simulator) or in ``build/v9fs/<target>-flashfs``
+(``testenv/v9fs.sh``) mounted with v9fs (QEMU). The host can fill the file
+with an image, read it back, and it survives a ``SIGKILL`` to QEMU; the
+console goes to ``build/v9fs/<target>-flashfs.log``. ``fstl nxinit``
+gives the device to NXFFS, as board code does. ``MTD_NAND_RAM`` with the
+``nand`` program is the virtual NAND device; ``qemu-armv8a`` has neither
+it nor mnemofs.
 
 Host disks and entropy files (virtio-blk-rng)
 ---------------------------------------------

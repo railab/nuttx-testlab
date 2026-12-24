@@ -3765,6 +3765,21 @@ host checks what the node wrote with ``e2fsck``, ``debugfs`` and
 simulator; the power loss tests need QEMU. Sessions: ``sim-ext4``,
 ``qemu-armv8a-ext4``, ``qemu-intel64-ext4`` and ``rv-virt-ext4``.
 
+
+``fs`` SPIFFS, NXFFS and mnemofs
+--------------------------------
+
+Source: ``ntfc/tests/fs/test_fs_flashfs.py``. File operations on the
+three file systems, checked by ``fstl``, each test on new FLASH. SPIFFS
+and NXFFS (256-byte pages, 4 KiB erase blocks, 256 KiB) and mnemofs
+(512-byte pages, 16 KiB erase blocks, 512 KiB) are on an MTD device made
+with ``lomtd`` on a host file; mnemofs also runs on the virtual NAND
+device (``/dev/nand``: 128-byte pages, bad blocks). NXFFS has no append,
+no overwrite and no truncate: those tests run on the other two. A power
+loss is ``SIGKILL`` to QEMU. Sessions: ``sim-flashfs``,
+``rv-virt-flashfs``, ``qemu-intel64-flashfs`` and
+``qemu-armv8a-flashfs`` (SPIFFS and NXFFS only).
+
 .. list-table::
    :header-rows: 1
    :widths: 30 70
@@ -3837,6 +3852,103 @@ simulator; the power loss tests need QEMU. Sessions: ``sim-ext4``,
      - QEMU killed 6 times while ``rename()`` replaces a file: the file is one whole version.
    * - ``test_ext4_persistence``
      - Files survive umount and mount.
+
+
+   * - ``test_flashfs_write_verify``
+     - Files of 0, 1, 251, 4096 and 30000 bytes read back, also after a
+       remount.
+   * - ``test_flashfs_append_reopen``
+     - 500 bytes appended after a reopen continue the 3000 before.
+   * - ``test_flashfs_append_after_seek``
+     - ``O_APPEND`` writes land at the end after a seek to the start.
+   * - ``test_flashfs_overwrite``
+     - 2500 bytes in the middle of a file replaced with 100-byte and
+       512-byte writes; the rest is unchanged, also after a remount.
+   * - ``test_flashfs_gap``
+     - A write past the end leaves a gap of zeros.
+   * - ``test_flashfs_truncate``
+     - ``truncate`` of 5000 bytes to 0, 2000 and 7000: size, data and
+       zeros.
+   * - ``test_flashfs_offset_after_write``
+     - ``lseek(fd, 0, SEEK_CUR)`` after each write gives the bytes
+       written.
+   * - ``test_flashfs_dup``
+     - Writes through a descriptor and its ``dup`` continue each other.
+   * - ``test_flashfs_rewrite``
+     - 100 versions of a 10000-byte file read back; another file is
+       intact, also after a remount.
+   * - ``test_mnemofs_page_numbers``
+     - 1000 versions of a file on a 1 MiB volume, which has more blocks
+       than a block has pages.
+   * - ``test_flashfs_concurrent``
+     - Four threads write and verify 8000 bytes each (not NXFFS).
+   * - ``test_flashfs_many_files``
+     - 64 files of 100 bytes are listed and read after a remount.
+   * - ``test_flashfs_full_volume``
+     - Files written until ``ENOSPC`` are whole, also after a remount.
+   * - ``test_flashfs_space_reuse``
+     - After 8 files are removed from a full volume a new one fits.
+   * - ``test_flashfs_fill_one_file``
+     - A file written until ``ENOSPC`` holds what ``write`` reported.
+   * - ``test_flashfs_statfs``
+     - Type and size of the volume; a 20000-byte file takes free blocks
+       (not NXFFS).
+   * - ``test_flashfs_name_length``
+     - A name of the maximum length works, a longer one gives
+       ``ENAMETOOLONG``.
+   * - ``test_flashfs_directory_entries``
+     - ``readdir`` returns three files, then the end without an error.
+   * - ``test_flashfs_slash_in_name``
+     - SPIFFS and NXFFS keep ``/`` in a file name.
+   * - ``test_flashfs_directories``
+     - mnemofs: ``mkdir``, files at two levels after a remount,
+       ``rmdir`` of a full and an empty directory.
+   * - ``test_flashfs_rename_replaces``
+     - ``rename`` onto an existing file replaces it.
+   * - ``test_flashfs_rename_open_file``
+     - SPIFFS: a descriptor reads and writes its file after ``rename``.
+   * - ``test_flashfs_unlink_open_file``
+     - ``unlink`` of an open file removes the name and keeps the data
+       until ``close``, or fails with ``EBUSY`` and changes nothing.
+   * - ``test_flashfs_errno``
+     - ``ENOENT``, ``EEXIST``, ``EBADF`` and ``EINVAL`` of ``open``,
+       ``stat``, ``unlink``, ``write`` and ``lseek``.
+   * - ``test_flashfs_umount_busy``
+     - ``umount2`` with an open file fails with ``EBUSY``; the file
+       stays readable.
+   * - ``test_nxffs_write_once``
+     - Append and ``O_RDWR`` are refused and leave the file; it can be
+       written anew.
+   * - ``test_nxffs_second_writer_waits``
+     - A second ``open`` for writing waits until the first writer
+       closes.
+   * - ``test_nxffs_optimize``
+     - Files are intact after ``FIOC_OPTIMIZE`` with removed files
+       between them, also after a remount.
+   * - ``test_nxffs_optimize_open_file``
+     - A file moved by ``FIOC_OPTIMIZE`` is read on through an open
+       descriptor.
+   * - ``test_nxffs_reformat``
+     - ``FIOC_REFORMAT`` gives ``EBUSY`` through an open file; through
+       the mount point it leaves an empty volume that takes files.
+   * - ``test_spiffs_host_image``
+     - The node reads and extends an image the host made in the layout
+       of ``spiffsgen.py``, with and without the magic number.
+   * - ``test_spiffs_node_image``
+     - The host finds the files the node wrote, replaced, renamed and
+       removed in the image.
+   * - ``test_mnemofs_format_options``
+     - ``autoformat`` keeps a volume, ``forceformat`` empties it, a
+       mount of erased FLASH without them fails.
+   * - ``test_flashfs_power_loss``
+     - QEMU targets. The node creates files for ever; QEMU is killed at
+       a random time, 5 times. After each boot the volume mounts without
+       formatting and every file reported closed is whole.
+   * - ``test_spiffs_interrupted_update``
+     - The host makes the FLASH contents of a power loss between the two
+       writes that update a file: the files are whole, a new one too.
+   * - ``test_nxffs_interrupted_write``
+     - The same for a power loss before a file is closed.
 
 ``fs`` host-made images
 -----------------------

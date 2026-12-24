@@ -103,3 +103,6 @@ sessions:
     confpath: ntfc/configs/sim/aio/config.yaml
     testpath: ntfc/tests/aio
     resources: [tl-br0]
+  - name: "sim-flashfs"
+    confpath: ntfc/configs/sim/flashfs/config.yaml
+    testpath: ntfc/tests/fs/test_fs_flashfs.py

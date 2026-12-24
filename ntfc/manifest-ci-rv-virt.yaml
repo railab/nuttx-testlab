@@ -123,3 +123,6 @@ sessions:
     confpath: ntfc/configs/rv-virt/aio/config.yaml
     testpath: ntfc/tests/aio
     resources: [tl-br0]
+  - name: "rv-virt-flashfs"
+    confpath: ntfc/configs/rv-virt/flashfs/config.yaml
+    testpath: ntfc/tests/fs/test_fs_flashfs.py
