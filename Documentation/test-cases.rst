@@ -4077,6 +4077,238 @@ calls: those tests run on the simulator only. Sessions: ``sim-hostfs``,
      - Simulator. 16 failing calls return the POSIX errno and leave
        the host directory unchanged.
 
+``fsmisc`` module
+-----------------
+
+Sessions: ``sim-fs-misc``, ``qemu-armv8a-fs-misc``,
+``rv-virt-fs-misc``, ``qemu-intel64-fs-misc``.
+Images, archives and served directories are made in a host directory the
+node mounts at ``/mnt/host`` (see :doc:`architecture`); file data is the
+``fstl`` pattern.
+
+``fsmisc`` unionfs
+------------------
+
+Source: ``ntfc/tests/fsmisc/test_unionfs.py``. The union of two of FAT,
+ROMFS (host-made images on loop devices), tmpfs and userfs is mounted at
+``/mnt/u``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_unionfs_merge``
+     - FAT over ROMFS and ROMFS over FAT: the two mount points are
+       gone, every directory lists the entries of both trees once,
+       files of file system 1 hide those of file system 2.
+   * - ``test_unionfs_lstat``
+     - ``lstat`` gives type and size of files of both file systems and
+       of a prefix directory.
+   * - ``test_unionfs_many``
+     - A directory with 40 and one with 100 files, 25 names in both:
+       every name once, with the right size.
+   * - ``test_unionfs_prefix``
+     - A prefix on the first, the second, both (different, equal) file
+       systems, or equal to a directory of the other one: the tree
+       appears below the prefix.
+   * - ``test_unionfs_prefix_rewinddir``
+     - ``rewinddir`` of a root directory with prefix entries lists all
+       entries again.
+   * - ``test_unionfs_prefix_lookalike``
+     - A name that only starts with a prefix: ``ENOENT``.
+   * - ``test_unionfs_write_upper``
+     - FAT over ROMFS: files and directories are created, overwritten
+       and removed.
+   * - ``test_unionfs_tmpfs``
+     - tmpfs over ROMFS: files of both are read, a new file is written
+       and read back.
+   * - ``test_unionfs_write_lower_dir``
+     - A file is created in a directory that only the read-only file
+       system 2 has.
+   * - ``test_unionfs_fat_image``
+     - After ``umount`` the host finds the FAT volume consistent
+       (``fsck.vfat -n``) and reads the files the node wrote; the ROMFS
+       image is unchanged.
+   * - ``test_unionfs_creat_lower_file``
+     - ``open`` with ``O_CREAT`` of a file of file system 2 leaves its
+       data.
+   * - ``test_unionfs_excl_lower_file``
+     - ``O_CREAT | O_EXCL`` fails with ``EEXIST`` for files of both
+       file systems.
+   * - ``test_unionfs_readonly_upper``
+     - ROMFS over FAT: new files and directories, and changes of files
+       of file system 2, are written.
+   * - ``test_unionfs_readonly_upper_file``
+     - ROMFS over FAT: writing a ROMFS file fails with ``EROFS``, or
+       the new data reads back.
+   * - ``test_unionfs_type_conflict``
+     - A name that is a file in one and a directory in the other file
+       system has the type of file system 1 for ``stat``, ``readdir``,
+       ``open`` and ``opendir``.
+   * - ``test_unionfs_rename_fat``
+     - ``rename`` moves a file of a FAT volume.
+   * - ``test_unionfs_rename``
+     - ``rename`` moves a file of each of two userfs volumes; the host
+       finds them under the new names.
+   * - ``test_unionfs_userfs_one_dir``
+     - A directory that only the first or the second of two userfs
+       volumes has lists its files, again after ``rewinddir``.
+   * - ``test_unionfs_rename_dir``
+     - ``rename`` moves a directory with a file.
+   * - ``test_unionfs_rename_over``
+     - ``rename`` over an existing file of file system 1, 2 or both:
+       the old name is gone, the new one has the data.
+   * - ``test_unionfs_rmdir_lower_files``
+     - ``rmdir`` fails with ``ENOTEMPTY`` or ``EEXIST`` while either
+       file system has a file in the directory.
+   * - ``test_unionfs_io``
+     - ``fstl pio``, ``trunc``, ``append``, ``sync`` and ``iov`` pass.
+   * - ``test_unionfs_concurrent``
+     - Four threads write their files, then four threads read one file.
+   * - ``test_unionfs_offset``
+     - ``fstl rdpos`` cases on a file of the lower ROMFS.
+   * - ``test_unionfs_umount_busy``
+     - ``umount`` with an open file: ``EBUSY``, the file reads on;
+       after ``close`` it succeeds.
+   * - ``test_unionfs_umount_after_dup``
+     - After use of ``dup`` descriptors the union reads and unmounts.
+   * - ``test_unionfs_mount_error``
+     - Paths that are missing, a directory, a device or not given:
+       ``mount`` fails, both file systems stay mounted and intact.
+   * - ``test_unionfs_mount_no_options``
+     - ``mount`` without options fails and the node goes on.
+   * - ``test_unionfs_remount``
+     - 20 cycles of ``umount`` and ``mount``, the tree is right each
+       time.
+
+``fsmisc`` CROMFS
+-----------------
+
+Source: ``ntfc/tests/fsmisc/test_cromfs.py``. The host builds
+``tools/gencromfs.c`` of the NuttX tree and makes an image of a tree;
+``fstl cromload`` loads it.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_cromfs_tree``
+     - Directories, types, sizes and data (0 to 70001 bytes, around the
+       512-byte block) are those of the host.
+   * - ``test_cromfs_compressed``
+     - Compressible files: the image is smaller than the data, size and
+       CRC-32 match for three read sizes.
+   * - ``test_cromfs_attributes``
+     - ``statfs`` and ``stat`` give the values of the image header and
+       nodes; file modes are kept.
+   * - ``test_cromfs_dot_paths``
+     - Files open through ``.`` and ``..``.
+   * - ``test_cromfs_path_errors``
+     - Missing names: ``ENOENT``; ``opendir`` of a file: ``ENOTDIR``.
+   * - ``test_cromfs_path_through_file``
+     - A path through a file: ``ENOTDIR``.
+   * - ``test_cromfs_trailing_slash``
+     - Directory paths with a trailing slash work.
+   * - ``test_cromfs_offset``
+     - ``fstl rdpos`` cases on a compressed file.
+   * - ``test_cromfs_read_only``
+     - ``open`` for writing, with ``O_TRUNC`` or ``O_CREAT``,
+       ``truncate``, ``unlink``, ``mkdir``, ``rmdir`` and ``rename``
+       fail with ``EROFS``.
+   * - ``test_cromfs_concurrent``
+     - Eight threads read one file at different offsets.
+   * - ``test_cromfs_umount_busy``
+     - ``umount`` with an open file: ``EBUSY``, the file reads on;
+       after ``close`` it succeeds.
+
+``fsmisc`` zipfs
+----------------
+
+Source: ``ntfc/tests/fsmisc/test_zipfs.py``. Archives are written and
+read by ``zipfile`` of Python on the host.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_zipfs_read``
+     - Stored and deflated archive: names, sizes and data are those of
+       the host.
+   * - ``test_zipfs_streamed``
+     - The same for archives with data descriptors.
+   * - ``test_zipfs_variants``
+     - The same with an archive comment, data in front of the archive,
+       and ZIP64 fields.
+   * - ``test_zipfs_empty_archive``
+     - An archive without files mounts and lists nothing.
+   * - ``test_zipfs_large``
+     - 3 MiB of zeros and 1 MiB of pattern: size and CRC-32 match.
+   * - ``test_zipfs_offset``
+     - ``fstl rdpos`` cases on a stored and a deflated file.
+   * - ``test_zipfs_read_only``
+     - ``open`` for writing, with ``O_TRUNC`` or ``O_CREAT``,
+       ``truncate``, ``unlink``, ``mkdir`` and ``rename`` fail with
+       ``EROFS``.
+   * - ``test_zipfs_concurrent``
+     - Four threads read one file at different offsets.
+   * - ``test_zipfs_umount_busy``
+     - ``umount`` with an open file: ``EBUSY``, the file reads on;
+       after ``close`` it succeeds.
+   * - ``test_zipfs_damaged``
+     - 12 kinds of damage (cut, garbage, bad data, CRC, offsets,
+       method, encryption flag), stored and deflated: ``mount``,
+       ``open`` or ``read`` fails, or the data is right; an intact
+       archive mounts afterwards.
+   * - ``test_wzipfs_host_reads``
+     - ``zipfile`` on the host tests and reads the archive the node
+       wrote with ``method=store`` and ``method=deflate``.
+   * - ``test_wzipfs_existing_archive``
+     - A backing file with data: ``EEXIST``, the file is unchanged.
+
+``fsmisc`` userfs
+-----------------
+
+Source: ``ntfc/tests/fsmisc/test_userfs.py``. ``uftl`` serves a host
+directory at ``/mnt/ufs``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_userfs_read_tree``
+     - The node lists and reads the tree the host made.
+   * - ``test_userfs_write_tree``
+     - The host finds the files, directories, renames and removals of
+       the node.
+   * - ``test_userfs_run_returns``
+     - ``userfs_run`` returns ``OK`` after ``umount``.
+   * - ``test_userfs_small_mxwrite``
+     - ``mxwrite`` of 16, 128 and 512: writes of that size, reads,
+       ``stat`` and ``readdir`` work.
+   * - ``test_userfs_daemon_error``
+     - ``open``, ``opendir``, ``unlink``, ``mkdir``, ``rmdir``,
+       ``rename`` and ``stat`` return each of four errors of the
+       daemon.
+   * - ``test_userfs_daemon_io_error``
+     - The same for ``read``, ``write`` and ``fsync``.
+   * - ``test_userfs_long_path``
+     - A file 12 directories deep is read and written.
+   * - ``test_userfs_concurrent``
+     - Eight threads read one file, four write their own.
+   * - ``test_userfs_umount_refused``
+     - ``umount`` with an open file: ``EBUSY``, the file reads on;
+       after ``close`` it succeeds.
+   * - ``test_userfs_two_daemons``
+     - Two daemons serve two directories at once.
+
 ``sixlowpan`` module
 --------------------
 

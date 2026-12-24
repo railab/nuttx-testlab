@@ -169,3 +169,6 @@ sessions:
   - name: "qemu-armv8a-flashfs"
     confpath: ntfc/configs/qemu-armv8a/flashfs/config.yaml
     testpath: ntfc/tests/fs/test_fs_flashfs.py
+  - name: "qemu-armv8a-fs-misc"
+    confpath: ntfc/configs/qemu-armv8a/fs-misc/config.yaml
+    testpath: ntfc/tests/fsmisc

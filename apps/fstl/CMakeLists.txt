@@ -18,19 +18,27 @@
 # ##############################################################################
 
 if(CONFIG_TESTLAB_FSTL)
+  set(SRCS
+      fstl_main.c
+      fstl_io.c
+      fstl_dir.c
+      fstl_lock.c
+      fstl_dev.c
+      fstl_media.c
+      fstl_flash.c
+      fstl_mm.c
+      fstl_ro.c
+      fstl_task.c)
+
+  if(CONFIG_TESTLAB_FSTL_CROMFS)
+    list(APPEND SRCS fstl_cromfs.c)
+  endif()
+
   nuttx_add_application(
     NAME
     ${CONFIG_TESTLAB_FSTL_PROGNAME}
     SRCS
-    fstl_main.c
-    fstl_io.c
-    fstl_dir.c
-    fstl_lock.c
-    fstl_dev.c
-    fstl_flash.c
-    fstl_media.c
-    fstl_mm.c
-    fstl_task.c
+    ${SRCS}
     STACKSIZE
     ${CONFIG_TESTLAB_FSTL_STACKSIZE}
     PRIORITY

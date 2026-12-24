@@ -174,11 +174,18 @@ static void fstl_usage(FAR const char *progname)
           "         devwr with fsync; stage: open write sync close done\n"
           "  rand   <dev> <size> <count>  count read() calls of size\n"
           "         bytes in each of -n threads (default 1)\n"
+          "  crc    <path>              size and CRC-32 of the data\n"
+          "  rdpos  <case> <path> <size>  offsets of a read-only file\n"
+          "         (-s), case: set cur end beyond neg pread dup\n"
+          "  rdconc <path> <size>       -n threads read it at once (-s)\n"
+          "  busy   <mnt> <path> <size> umount with <path> open (-s)\n"
+          "  cromload <file>            set the CROMFS image\n"
           "  -s seed  pattern seed (default 0)\n"
           "  -b size  I/O buffer size (default %d)\n"
           "  -a       open with O_APPEND\n"
           "  -n count expected number of entries, threads\n"
-          "  -q       quiet\n",
+          "  -q       quiet\n"
+          "  -L       dirents: stat, not lstat\n",
           progname, CONFIG_TESTLAB_FSTL_BUFSIZE);
 }
 
@@ -206,6 +213,10 @@ static int fstl_parse(int argc, FAR char *argv[],
       else if (strcmp(argv[i], "-q") == 0)
         {
           opts->quiet = true;
+        }
+      else if (strcmp(argv[i], "-L") == 0)
+        {
+          opts->follow = true;
         }
       else if ((strcmp(argv[i], "-s") == 0 ||
                 strcmp(argv[i], "-b") == 0 ||
@@ -562,6 +573,30 @@ int main(int argc, FAR char *argv[])
       ret = fstl_rand(args[0], strtoul(args[1], NULL, 0), atoi(args[2]),
                       opts.count < 0 ? 1 : (int)opts.count);
     }
+  else if (strcmp(check, "crc") == 0 && nargs == 1)
+    {
+      ret = fstl_crc(args[0], &opts);
+    }
+  else if (strcmp(check, "rdpos") == 0 && nargs == 3)
+    {
+      ret = fstl_rdpos(args[0], args[1],
+                       (off_t)strtoll(args[2], NULL, 0), &opts);
+    }
+  else if (strcmp(check, "rdconc") == 0 && nargs == 2)
+    {
+      ret = fstl_rdconc(args[0], (off_t)strtoll(args[1], NULL, 0), &opts);
+    }
+  else if (strcmp(check, "busy") == 0 && nargs == 3)
+    {
+      ret = fstl_busy(args[0], args[1],
+                      (off_t)strtoll(args[2], NULL, 0), &opts);
+    }
+#ifdef CONFIG_TESTLAB_FSTL_CROMFS
+  else if (strcmp(check, "cromload") == 0 && nargs == 1)
+    {
+      ret = fstl_cromload(args[0]);
+    }
+#endif
   else
     {
       ret = fstl_flash(check, nargs, args, &opts);

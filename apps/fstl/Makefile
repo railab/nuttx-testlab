@@ -25,7 +25,11 @@ STACKSIZE = $(CONFIG_TESTLAB_FSTL_STACKSIZE)
 MODULE    = $(CONFIG_TESTLAB_FSTL)
 
 CSRCS   = fstl_io.c fstl_dir.c fstl_lock.c fstl_dev.c fstl_media.c
-CSRCS  += fstl_flash.c fstl_mm.c fstl_task.c
+CSRCS  += fstl_flash.c fstl_mm.c fstl_ro.c fstl_task.c
 MAINSRC = fstl_main.c
+
+ifeq ($(CONFIG_TESTLAB_FSTL_CROMFS),y)
+CSRCS  += fstl_cromfs.c
+endif
 
 include $(APPDIR)/Application.mk

@@ -164,9 +164,10 @@ int fstl_dirents(FAR const char *dir, FAR const struct fstl_opts_s *opts)
             }
 
           snprintf(path, sizeof(path), "%s/%s", dir, de->d_name);
-          if (lstat(path, &st) < 0)
+          if ((opts->follow ? stat(path, &st) : lstat(path, &st)) < 0)
             {
-              printf("fstl: FAIL dirents lstat %s errno=%s\n", de->d_name,
+              printf("fstl: FAIL dirents %s %s errno=%s\n",
+                     opts->follow ? "stat" : "lstat", de->d_name,
                      fstl_errname(errno));
               closedir(dirp);
               return -1;

@@ -490,6 +490,12 @@ PASS. It uses only POSIX calls, so it works on any file system::
    fstl umount <target> <ERRNO|OK>
    fstl fdkeep <unlink|rename> <path> <path2>
    fstl exec <path|name> <status|ERRNO> [args...]
+   fstl dirents <dir> [-n count] [-L]
+   fstl crc <path>
+   fstl rdpos set|cur|end|beyond|neg|pread|dup <path> <size> [-s seed]
+   fstl rdconc <path> <size> [-n threads] [-s seed]
+   fstl busy <mnt> <path> <size> [-s seed]
+   fstl cromload <file>
 
 - Pattern: the 4-byte word at offset ``w`` (multiple of 4) is
   ``w ^ (seed * 0x9e3779b9)``, little-endian, so no two words of a file
@@ -516,6 +522,24 @@ PASS. It uses only POSIX calls, so it works on any file system::
   and reads them through a second one that read the same place before;
   verdict ``fstl: PASS|FAIL twofd partial=<n> whole=<n>``, the bytes
   read with their old value.
+- For files that are only read: ``crc`` prints size and CRC-32 (that of
+  zlib), ``rdpos`` checks the file offset, ``rdconc`` reads at
+  pseudo-random offsets in several threads, ``busy`` expects ``EBUSY``
+  from ``umount`` while the file is open. ``dirents -L`` uses ``stat``
+  instead of ``lstat``.
+- ``cromload`` (``CONFIG_TESTLAB_FSTL_CROMFS``) copies a gencromfs image
+  to ``g_cromfs_image``, the one CROMFS image of a build, here in RAM.
+
+``apps/uftl``
+~~~~~~~~~~~~~
+
+``uftl`` (``CONFIG_TESTLAB_UFTL``) is a userfs daemon that serves a
+directory of another file system until it is unmounted. With ``op`` and
+``errno`` this operation fails with that error. It refuses ``umount``
+with ``EBUSY`` while files are open and prints ``uftl: PASS|FAIL
+ret=<n> open=<n>`` at its end::
+
+   uftl <dir> <mnt> <mxwrite> [op errno] &
 
 ``apps/fusetl``
 ~~~~~~~~~~~~~~~
@@ -1113,6 +1137,12 @@ static IPv6 address).
 ``qemu-armv8a`` and ``qemu-intel64`` have ``<target>-usb-xhci``
 (``ntfc/tests/usb``), see `USB host (usb-xhci)`_.
 
+``sim``, ``qemu-armv8a``, ``rv-virt`` and ``qemu-intel64`` have
+``<target>-fs-misc`` (``ntfc/tests/fsmisc``): unionfs, CROMFS, zipfs and
+userfs. Images and archives are made on the host in a shared directory,
+mounted at ``/mnt/host``: hostfs on ``sim``, 9P on QEMU (see `Host share
+(v9fs)`_).
+
 Host network (ip-pair)
 ----------------------
 
@@ -1277,7 +1307,8 @@ Host share (v9fs)
 
 ``testenv/v9fs.sh {start|stop|status}`` creates
 ``build/v9fs/<target>-<scenario>`` for each
-``ntfc/configs/<target>/v9fs*`` and ``flashfs``; QEMU (started in the repo root) exports
+``ntfc/configs/<target>/v9fs*`` and the QEMU targets of ``flashfs`` and
+``fs-misc``; QEMU (started in the repo root) exports
 it with ``-fsdev local,id=tlfs,path=...,security_model=none`` and mount
 tag ``tlshare``. ``security_model=none``
 keeps host modes and owners as they are, so the tests read them on the

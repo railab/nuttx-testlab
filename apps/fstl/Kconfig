@@ -33,4 +33,17 @@ config TESTLAB_FSTL_BUFSIZE
 	int "fstl default I/O buffer size"
 	default 4096
 
+config TESTLAB_FSTL_CROMFS
+	bool "fstl: CROMFS image loaded at run time"
+	default n
+	depends on FS_CROMFS && !EXAMPLES_CROMFS && TESTLAB_FSTL = y
+	---help---
+		Provides the CROMFS image of the build (g_cromfs_image) as a
+		RAM buffer that "fstl cromload" fills with a gencromfs image.
+
+config TESTLAB_FSTL_CROMFS_SIZE
+	int "fstl: CROMFS image buffer size"
+	default 524288
+	depends on TESTLAB_FSTL_CROMFS
+
 endif

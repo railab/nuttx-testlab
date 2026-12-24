@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 #
-# testenv/v9fs.sh -- host directories shared over virtio 9P (v9fs, flashfs scenarios).
+# testenv/v9fs.sh -- host directories shared over virtio 9P.
 #
 # Usage: testenv/v9fs.sh {start|stop|status}
 #
@@ -16,10 +16,11 @@ root="$(cd "$(dirname "$0")/.." && pwd -P)"
 share="$root/build/v9fs"
 
 # One directory per scenario: <target>-<scenario> for ntfc/configs/*/v9fs*
-# and the QEMU targets of ntfc/configs/*/flashfs
+# and the QEMU targets of flashfs and fs-misc
 
 shares() {
-  for conf in "$root"/ntfc/configs/*/v9fs* "$root"/ntfc/configs/*/flashfs; do
+  for conf in "$root"/ntfc/configs/*/v9fs* "$root"/ntfc/configs/*/flashfs \
+              "$root"/ntfc/configs/*/fs-misc; do
     [ -d "$conf" ] || continue
     grep -q "path=build/v9fs/" "$conf/config.yaml" || continue
     scenario="${conf##*/}"

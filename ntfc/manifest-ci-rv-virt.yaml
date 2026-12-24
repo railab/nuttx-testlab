@@ -126,3 +126,6 @@ sessions:
   - name: "rv-virt-flashfs"
     confpath: ntfc/configs/rv-virt/flashfs/config.yaml
     testpath: ntfc/tests/fs/test_fs_flashfs.py
+  - name: "rv-virt-fs-misc"
+    confpath: ntfc/configs/rv-virt/fs-misc/config.yaml
+    testpath: ntfc/tests/fsmisc

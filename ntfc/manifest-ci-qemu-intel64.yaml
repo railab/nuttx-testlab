@@ -182,3 +182,6 @@ sessions:
     confpath: ntfc/configs/qemu-intel64/can-char-kvaser/config.yaml
     testpath: ntfc/tests/can/test_can_char_filter.py
     resources: [can0]
+  - name: "qemu-intel64-fs-misc"
+    confpath: ntfc/configs/qemu-intel64/fs-misc/config.yaml
+    testpath: ntfc/tests/fsmisc

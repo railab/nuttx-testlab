@@ -1,0 +1,29 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_UFTL
+	tristate "uftl: user file system daemon"
+	default n
+	depends on FS_USERFS
+	---help---
+		A userfs daemon that serves a directory of another file system
+		until it is unmounted, and can answer one operation with an
+		error.  Prints one PASS/FAIL verdict line when it ends.
+
+if TESTLAB_UFTL
+
+config TESTLAB_UFTL_PROGNAME
+	string "Program name"
+	default "uftl"
+
+config TESTLAB_UFTL_PRIORITY
+	int "uftl task priority"
+	default 100
+
+config TESTLAB_UFTL_STACKSIZE
+	int "uftl stack size"
+	default DEFAULT_TASK_STACKSIZE
+
+endif

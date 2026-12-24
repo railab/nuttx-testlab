@@ -56,6 +56,7 @@ struct fstl_opts_s
   size_t   bufsize;  /* I/O buffer size (-b) */
   bool     append;   /* Open with O_APPEND (-a) */
   bool     quiet;    /* No per-entry lines (-q) */
+  bool     follow;   /* stat() entries, not lstat() (-L) */
   long     count;    /* Expected entry count, -1: any (-n) */
 };
 
@@ -192,5 +193,21 @@ int fstl_umbusy(FAR const char *path, FAR const char *mnt);
 int fstl_plnew(FAR const char *dir, off_t base);
 int fstl_flash(FAR const char *check, int nargs, FAR char *args[],
                FAR const struct fstl_opts_s *opts);
+
+/* Checks of files that are only read (fstl_ro.c) */
+
+int fstl_crc(FAR const char *path, FAR const struct fstl_opts_s *opts);
+int fstl_rdpos(FAR const char *check, FAR const char *path, off_t size,
+               FAR const struct fstl_opts_s *opts);
+int fstl_rdconc(FAR const char *path, off_t size,
+                FAR const struct fstl_opts_s *opts);
+int fstl_busy(FAR const char *mnt, FAR const char *path, off_t size,
+              FAR const struct fstl_opts_s *opts);
+
+/* CROMFS image of the build (fstl_cromfs.c) */
+
+#ifdef CONFIG_TESTLAB_FSTL_CROMFS
+int fstl_cromload(FAR const char *path);
+#endif
 
 #endif /* __APPS_FSTL_FSTL_H */
