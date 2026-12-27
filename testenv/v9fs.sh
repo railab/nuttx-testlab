@@ -22,7 +22,7 @@ shares() {
   for conf in "$root"/ntfc/configs/*/v9fs* "$root"/ntfc/configs/*/flashfs \
               "$root"/ntfc/configs/*/fs-misc; do
     [ -d "$conf" ] || continue
-    grep -q "path=build/v9fs/" "$conf/config.yaml" || continue
+    grep -q "path=.*v9fs/" "$conf/config.yaml" || continue
     scenario="${conf##*/}"
     target="${conf%/*}"
     echo "${target##*/}-$scenario"
