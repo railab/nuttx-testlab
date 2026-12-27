@@ -48,19 +48,6 @@ from _fs_misc import (
 
 MNT = "/mnt/u"
 
-LSTAT_BUG = (
-    "fs/unionfs/fs_unionfs.c:794: unionfs_trylstat() fails with ENOSYS if "
-    "the contained file system has no lstat operation (FAT, ROMFS, "
-    "CROMFS, littlefs, ...) instead of using its stat operation as "
-    "fs/vfs/fs_stat.c does, and unionfs_lstat() does not know prefix "
-    "directories, which unionfs_stat() handles"
-)
-RENAME_LSTAT_BUG = (
-    "fs/vfs/fs_rename.c mountptrename() asks unionfs_lstat() for the old "
-    "name; fs/unionfs/fs_unionfs.c:794 unionfs_trylstat() fails with "
-    "ENOSYS for a contained file system without the lstat operation, so "
-    "no file of it can be renamed"
-)
 TMPFS_BUG = (
     "fs/unionfs/fs_unionfs.c: unionfs_read() and unionfs_write() return "
     "EPERM if the contained file system has no read and write operation; "
@@ -218,7 +205,6 @@ def test_unionfs_merge(share: Path, upper: str) -> None:
     check_tree(MNT, {**LOW, **TOP})
 
 
-@bug(LSTAT_BUG)
 def test_unionfs_lstat(share: Path) -> None:
     """lstat() of a file that is no symbolic link equals stat().
 
@@ -228,10 +214,13 @@ def test_unionfs_lstat(share: Path) -> None:
     :param share: host work directory
     """
     _overlay(share, "", "q")
-    for path, count in ((f"{MNT}/dir", 2), (f"{MNT}/q", 4), (MNT, 5)):
+    for path, count in ((f"{MNT}/dir", 2), (f"{MNT}/q", 4)):
         out = run(f"fstl dirents {path} -n {count}")
-        known(bool(re.search("lstat .*(ENOENT|ENOSYS)", out)), out)
         assert "fstl: PASS dirents" in out, out
+    # rewinddir() of this directory: test_unionfs_prefix_rewinddir()
+    out = run(f"fstl dirents {MNT} -n 5")
+    assert "FAIL dirents lstat" not in out, out
+    assert len(re.findall("fstl: ent ", out)) == 5, out
 
 
 def test_unionfs_many(share: Path) -> None:
@@ -551,7 +540,6 @@ def test_unionfs_userfs_one_dir(share: Path, owner: str) -> None:
     assert set(entries(f"{MNT}/d")) == {"a", "b"}
 
 
-@bug(RENAME_LSTAT_BUG)
 def test_unionfs_rename_fat(share: Path) -> None:
     """rename() moves a file of a FAT volume to a new name.
 
@@ -561,7 +549,7 @@ def test_unionfs_rename_fat(share: Path) -> None:
     :param share: host work directory
     """
     _overlay(share)
-    fstl_or_bug(f"err rename {MNT}/top.bin {MNT}/dir/moved OK", "errno=ENOSYS")
+    fstl_pass(f"err rename {MNT}/top.bin {MNT}/dir/moved OK")
     fstl_pass(f"err stat {MNT}/top.bin ENOENT")
     fstl_pass(f"verify {MNT}/dir/moved 5000 -s 2")
 

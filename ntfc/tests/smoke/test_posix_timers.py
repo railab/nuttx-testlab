@@ -37,12 +37,6 @@ OVERRUN_RESET_BUG = (
     "(timer_getoverrun.c:90) returns that live counter, not the count of "
     "the last delivery or acceptance"
 )
-THREAD_TIMER_BUG = (
-    "sched/timer/timer_create.c:224: timer_create() makes the calling "
-    "thread the owner (pt_owner = tcb->pid) and nxsched_release_tcb() "
-    "(sched/sched/sched_releasetcb.c:114) deletes the timers of each "
-    "exiting thread (timer_deleteall()), so timers are not per-process"
-)
 SENDER_PID_BUG = (
     "sched/signal/sig_queue.c:78: nxsig_queue_send() and "
     "sched/signal/sig_kill.c:239: nxsig_kill() set si_pid to the thread "
@@ -71,7 +65,6 @@ def test_timer_reload_on_disarm() -> None:
     _posixtl("reload")
 
 
-@pytest.mark.xfail(strict=True, reason=THREAD_TIMER_BUG)
 def test_timer_thread_exit() -> None:
     """A timer created by a thread that exits still expires.
 

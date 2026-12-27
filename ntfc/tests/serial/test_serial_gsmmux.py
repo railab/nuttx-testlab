@@ -754,21 +754,7 @@ def test_gsmmux_address_extension(mux: Peer) -> None:
     expect_rx(1, b"good")
 
 
-@pytest.mark.parametrize(
-    "size",
-    [
-        pytest.param(
-            0,
-            marks=pytest.mark.skip(
-                reason="uart_gsmmux.c gsmmux_read_frame(): a two-octet "
-                "length of 0 never ends the data state, which writes past "
-                "the receive buffer without limit"
-            ),
-        ),
-        1,
-        N1,
-    ],
-)
+@pytest.mark.parametrize("size", [0, 1, N1])
 def test_gsmmux_two_octet_length(mux: Peer, size: int) -> None:
     """A two-octet length indicator is understood.
 
@@ -785,28 +771,7 @@ def test_gsmmux_two_octet_length(mux: Peer, size: int) -> None:
     expect_rx(1, pattern(size) + b"next")
 
 
-@pytest.mark.parametrize(
-    "size",
-    [
-        pytest.param(
-            N1 + 1,
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="uart_gsmmux.c gsmmux_read_frame() overwrites the "
-                "state it set for a too long one-octet length and delivers "
-                "the frame",
-            ),
-        ),
-        pytest.param(
-            100,
-            marks=pytest.mark.skip(
-                reason="uart_gsmmux.c gsmmux_read_frame(): a one-octet "
-                "length above N1 writes past the receive buffer (heap "
-                "corruption)"
-            ),
-        ),
-    ],
-)
+@pytest.mark.parametrize("size", [N1 + 1, 100])
 def test_gsmmux_oversize_frame(mux: Peer, size: int) -> None:
     """A frame longer than N1 does not reach the port.
 
