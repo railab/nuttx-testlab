@@ -656,20 +656,7 @@ def test_gsmmux_ui_bad_fcs(mux: Peer) -> None:
     expect_rx(1, b"good")
 
 
-@pytest.mark.parametrize(
-    "bad",
-    [
-        "fcs",
-        pytest.param(
-            "no-closing-flag",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="uart_gsmmux.c gsmmux_read_frame() delivers a frame "
-                "before the closing flag if the read ends after the FCS",
-            ),
-        ),
-    ],
-)
+@pytest.mark.parametrize("bad", ["fcs", "no-closing-flag"])
 def test_gsmmux_invalid_frame(mux: Peer, bad: str) -> None:
     """An invalid frame is discarded without an answer.
 
@@ -712,11 +699,6 @@ def test_gsmmux_interframe_flags(mux: Peer) -> None:
     expect_rx(1, b"onetwo")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="uart_gsmmux.c gsmmux_read_frame() waits for a new flag after "
-    "the closing one and loses a frame that shares it",
-)
 def test_gsmmux_shared_flag(mux: Peer) -> None:
     """The closing flag of a frame opens the next one.
 

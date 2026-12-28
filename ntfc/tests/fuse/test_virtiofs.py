@@ -48,11 +48,6 @@ MNT2 = "/mnt/vfs2"
 TAG = "tlfs"
 FUSE_MAGIC = 0x65735546
 TOOL_RE = r"fusetl: (PASS|FAIL) [^\r\n]*(?=[\r\n])"
-SEEK_BUG = (
-    "fs/fuse/fuse.c: fuse_seek() sends SEEK_CUR in FUSE_LSEEK; the server "
-    "does not know the client's file position, so it is taken as 0 (Linux "
-    "resolves SEEK_CUR in the kernel)"
-)
 
 pytestmark = [
     pytest.mark.dep_config("CONFIG_FS_VIRTIOFS"),
@@ -290,7 +285,6 @@ def test_virtiofs_file_ops(work: Tuple[Path, str], check: str) -> None:
     fstl_pass(f"{check} {node}/f")
 
 
-@pytest.mark.xfail(strict=True, raises=KnownBugError, reason=SEEK_BUG)
 @pytest.mark.parametrize("check,step", [("pio", 1), ("extend", 3)])
 def test_virtiofs_file_position(
     work: Tuple[Path, str], check: str, step: int
@@ -607,11 +601,6 @@ def test_virtiofs_unlink_open(work: Tuple[Path, str]) -> None:
     _tool(f"unlinkopen {node}")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=KnownBugError,
-    reason=SEEK_BUG,
-)
 def test_virtiofs_seek_cur(work: Tuple[Path, str]) -> None:
     """lseek(SEEK_CUR) is relative to the current offset.
 

@@ -31,12 +31,6 @@ from _posixtl_common import posixtl_pass as _posixtl
 
 pytestmark = pytest.mark.cmd_check("posixtl_main")
 
-OVERRUN_RESET_BUG = (
-    "sched/timer/timer_settime.c:208: timer_signotify() sets pt_overrun "
-    "to 0 when it queues the next signal and timer_getoverrun() "
-    "(timer_getoverrun.c:90) returns that live counter, not the count of "
-    "the last delivery or acceptance"
-)
 SENDER_PID_BUG = (
     "sched/signal/sig_queue.c:78: nxsig_queue_send() and "
     "sched/signal/sig_kill.c:239: nxsig_kill() set si_pid to the thread "
@@ -44,7 +38,6 @@ SENDER_PID_BUG = (
 )
 
 
-@pytest.mark.xfail(strict=True, reason=OVERRUN_RESET_BUG)
 def test_timer_overrun_latched() -> None:
     """The overrun count is the one of the last acceptance.
 

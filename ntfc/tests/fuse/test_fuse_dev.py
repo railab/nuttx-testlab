@@ -52,10 +52,6 @@ CREATE_BUG = (
     "fs/fuse/fuse.c: fuse_open() returns the ENOSYS of FUSE_CREATE "
     "instead of using FUSE_MKNOD and FUSE_OPEN"
 )
-TRUNC_BUG = (
-    "fs/fuse/fuse.c: fuse_open() leaves O_TRUNC in the FUSE_OPEN flags and "
-    "sends no FUSE_SETATTR, though it never negotiates FUSE_ATOMIC_O_TRUNC"
-)
 EPERM_BUG = (
     "fs/fuse/fuse_dev.c: fuse_dev_readv() waits (EAGAIN) on a device no "
     "file system is attached to"
@@ -290,7 +286,6 @@ def test_fuse_create_enosys() -> None:
     _check("mknod", r"errno=38")
 
 
-@pytest.mark.xfail(strict=True, raises=KnownBugError, reason=TRUNC_BUG)
 def test_fuse_o_trunc() -> None:
     """O_TRUNC truncates for a server without FUSE_ATOMIC_O_TRUNC.
 

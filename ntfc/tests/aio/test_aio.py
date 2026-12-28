@@ -49,11 +49,6 @@ VERDICT_RE = r"aiotl: (PASS|FAIL) [^\r\n]*[\r\n]"
 TCP_PORT = 5055
 
 
-OFFSET_BUG = (
-    "fs/vfs/fs_pread.c: file_pread() and fs_pwrite.c: file_pwrite() seek, "
-    "transfer and seek back on the shared file offset without a lock, so "
-    "requests in parallel workers use the offset of each other"
-)
 FSYNC_ORDER_BUG = (
     "fs/aio/aio_fsync.c: aio_fsync_worker() does not wait for the requests "
     "queued before it, which run in other workers"
@@ -223,7 +218,7 @@ class _Peer:
 # Data
 
 
-def test_aio_offsets(request: pytest.FixtureRequest) -> None:
+def test_aio_offsets() -> None:
     """Parallel requests of 4 threads stay at their offsets of one file.
 
     aio_read(): "The requested operation takes place at the absolute
@@ -234,8 +229,7 @@ def test_aio_offsets(request: pytest.FixtureRequest) -> None:
     PASS: read() finds every block at its place, every aio_read() returns
     the block of its offset.
     """
-    _known_smp_bug(request, OFFSET_BUG)
-    _aiotl("offsets", known=r"round \d+ misplaced \w+ blocks: \d+")
+    _aiotl("offsets")
 
 
 def test_aio_append() -> None:
@@ -432,10 +426,11 @@ def test_aio_thread_reuse(request: pytest.FixtureRequest) -> None:
     asynchronous I/O while, and only while, the error status of the
     asynchronous operation is equal to [EINPROGRESS]."  2000 writes with
     SIGEV_THREAD on one control block, each submitted as soon as the last
-    one is done.  PASS: 2000 calls.
+    one is done, 8 times.  PASS: 2000 calls each time.
     """
     _known_smp_bug(request, REUSE_BUG)
-    _aiotl("thread_reuse", crash=True)
+    for _ in range(8):
+        _aiotl("thread_reuse", crash=True)
 
 
 def test_lio_signal() -> None:
