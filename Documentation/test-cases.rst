@@ -763,7 +763,7 @@ known pattern to ``/dev/log``. Sessions: ``qemu-armv8a-netpoll``,
      - A short write is sent within the 100 ms work delay (plus 0.4 s
        margin) without a further write.
    * - ``test_netpoll_syslog_long_write``
-     - One 6000-byte write arrives whole and in order, in datagrams that
+     - One 4000-byte write arrives whole and in order, in datagrams that
        fit a 1514-byte frame.
    * - ``test_netpoll_syslog_ifdown``
      - A write while ``eth0`` is down returns; output written after

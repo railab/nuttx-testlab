@@ -300,13 +300,14 @@ def test_netpoll_syslog_work_delay(cap: TapCapture) -> None:
 def test_netpoll_syslog_long_write(cap: TapCapture) -> None:
     """A write longer than one packet is sent whole, in order.
 
-    syslog.rst: "A SYSLOG flush, or a write that does not fit in the
-    packet, sends it at once."  The datagrams must not exceed the
-    largest frame of the device (``CONFIG_NET_ETH_PKTSIZE``).
+    syslog.rst: "Up to 2 full packets wait for the work; output that comes
+    when they are full is dropped."  The write fits in these and the packet
+    being filled.  The datagrams must not exceed the largest frame of the
+    device (``CONFIG_NET_ETH_PKTSIZE``).
 
     :param cap: running capture
     """
-    length = 6000
+    length = 4000
     since = cap.mark()
     _write_log(length, 3)
     dgrams, _ = _wait_data(cap, SYSLOG_PORT, since, _pattern(length, 3), 10)
