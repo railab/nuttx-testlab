@@ -3926,6 +3926,9 @@ loss is ``SIGKILL`` to QEMU. Sessions: ``sim-flashfs``,
    * - ``test_flashfs_overwrite``
      - 2500 bytes in the middle of a file replaced with 100-byte and
        512-byte writes; the rest is unchanged, also after a remount.
+   * - ``test_flashfs_overwrite_grow``
+     - ``dd`` overwrites a 700-byte file with 1536 bytes in 512-byte
+       writes; the content is right after a remount.
    * - ``test_flashfs_gap``
      - A write past the end leaves a gap of zeros.
    * - ``test_flashfs_truncate``

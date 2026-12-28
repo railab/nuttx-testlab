@@ -205,6 +205,10 @@ KNOWN_BUGS: Dict[str, Dict[str, Tuple[str, str]]] = {
             SPIFFS_MODIFY_BUG,
             "FAIL patch write pos=1000 ret=0 want=512",
         ),
+        "test_flashfs_overwrite_grow": (
+            SPIFFS_MODIFY_BUG,
+            "dd: failed to write",
+        ),
         "test_flashfs_gap": (SPIFFS_SEEK_BUG, "FAIL gap lseek errno=ENOSYS"),
         "test_flashfs_truncate-7000": (
             SPIFFS_EXTEND_BUG,
@@ -610,6 +614,23 @@ def test_flashfs_overwrite(vol: Volume, chunk: int) -> None:
     vol.fstl(f"patch @/p 6000 1000 2500 -b {chunk}")
     vol.remount()
     vol.fstl("patch @/p 6000 1000 2500 -a")
+
+
+@only(*REWRITABLE)
+def test_flashfs_overwrite_grow(vol: Volume) -> None:
+    """``dd`` overwrites a file of 700 bytes with 1536 bytes.
+
+    The first 512-byte write is inside the file, the second one goes past
+    its end.  POSIX write(): "Upon successful completion, these functions
+    shall return the number of bytes actually written".
+    """
+    vol.fstl("write @/src 1536 -s 9")
+    vol.fstl("write @/dst 700 -s 4")
+    dd = f"dd if={MNT}/src of={MNT}/dst bs=512 count=3 conv=nocreat,notrunc"
+    out = run(dd, 60)
+    vol.known_if("failed" in out, out)
+    vol.remount()
+    vol.fstl("verify @/dst 1536 -s 9")
 
 
 @only(*REWRITABLE)
