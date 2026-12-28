@@ -5433,6 +5433,10 @@ GPT parser:
      - Both copies damaged: no partition, also not the protective one.
    * - ``test_gpt_num_entries_huge``
      - Both headers claim 33554433 entries: no partition.
+   * - ``test_gpt_num_entries_round``
+     - Both headers claim 33554431 entries: no partition.
+   * - ``test_gpt_entry_small``
+     - Both headers claim entries of 1, 16 or 64 bytes: no partition.
    * - ``test_gpt_protective_slot``
      - Record of type 0xEE in slot 1, 2 or 3 of the MBR: the GPT is
        used.
