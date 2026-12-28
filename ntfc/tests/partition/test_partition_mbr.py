@@ -304,6 +304,28 @@ def test_mbr_ebr_bad_link(link: int) -> None:
     assert found.parts == parts
 
 
+@_known(CHAIN_BUG)
+def test_mbr_ebr_loop() -> None:
+    """A loop of links between the EBRs does not keep the parser busy.
+
+    "The second entry points to the EBR of the next logical drive."  The
+    link of the third logical drive leads back to the second one.
+    parse_block_partition() returns and reports all partitions that
+    exist and no other.
+    """
+    image, parts = _chain([(1200 * i, 900) for i in range(3)])
+    add_ebr(image, EXT + 2400, GAP, 900, (1200, 900 + GAP))
+    disk = get_disk()
+    disk.load(image)
+    assert host_parts(disk) == parts
+    found = node_parts(disk)
+    assert not found.endless, found.parts[:5]
+    if found.parts == parts[:2]:
+        raise KnownBugError(found)
+    assert all(part in found.parts for part in parts), found
+    assert all(part in parts for part in found.parts), found
+
+
 # Tables that do not fit
 
 

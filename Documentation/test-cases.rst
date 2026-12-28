@@ -5479,6 +5479,9 @@ MBR parser:
    * - ``test_mbr_ebr_bad_link``
      - A link to its own EBR or outside the disk: the parser returns,
        the existing partitions are reported once.
+   * - ``test_mbr_ebr_loop``
+     - A loop of links between three EBRs: the parser returns, only existing
+       partitions are reported.
    * - ``test_mbr_after_disk``
      - A partition that starts or ends after the disk is not reported
        beyond it.
