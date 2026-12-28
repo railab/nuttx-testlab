@@ -902,6 +902,7 @@ static FAR void *isotp_sess_worker(FAR void *arg)
 {
   FAR struct isotp_sess_ctx  *ctx = arg;
   struct can_isotp_ll_options ll;
+  struct can_isotp_fc_options fc;
   struct sockaddr_can         addr;
   uint8_t                     rxbuf[ISOTP_SESS_LEN];
   uint8_t                     txbuf[ISOTP_SESS_LEN];
@@ -927,6 +928,19 @@ static FAR void *isotp_sess_worker(FAR void *arg)
                  sizeof(ll)) < 0)
     {
       printf("ERROR: isotp sess %d ll opts failed: %d\n", ctx->idx, errno);
+      goto done;
+    }
+
+  /* One frame per flow control: the sessions together never have more
+   * frames in flight than a small controller RX FIFO can hold.
+   */
+
+  memset(&fc, 0, sizeof(fc));
+  fc.bs = 1;
+  if (setsockopt(fd, SOL_CAN_ISOTP, CAN_ISOTP_RECV_FC, &fc,
+                 sizeof(fc)) < 0)
+    {
+      printf("ERROR: isotp sess %d fc opts failed: %d\n", ctx->idx, errno);
       goto done;
     }
 
