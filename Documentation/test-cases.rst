@@ -3880,6 +3880,8 @@ loss is ``SIGKILL`` to QEMU. Sessions: ``sim-flashfs``,
      - Eight directories made after 2000 files were listed pass ``e2fsck``, then hold a file.
    * - ``test_ext4_rmdir``
      - An empty host directory is removed.
+   * - ``test_ext4_rmdir_emptied``
+     - A directory of several blocks whose 300 files were deleted is removed; the volume passes ``e2fsck``.
    * - ``test_ext4_remove_error``
      - ``rmdir`` of a directory with content, ``rename`` of a directory over it and ``unlink`` of a directory fail and remove nothing.
    * - ``test_ext4_rename_directory``

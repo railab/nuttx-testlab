@@ -784,6 +784,31 @@ def test_ext4_rmdir(disk: Disk, tree: Path, profile: str) -> None:
     assert "olddir" not in disk.debugfs("ls /")
 
 
+@pytest.mark.parametrize("profile", PROFILES_RW)
+def test_ext4_rmdir_emptied(disk: Disk, tree: Path, profile: str) -> None:
+    """A directory of several blocks whose files were deleted is removed.
+
+    POSIX ``rmdir()``: "The directory shall be removed only if it is an
+    empty directory."  The deleted files leave unused entries in its
+    blocks; e2fsck accepts the volume after the removal.
+
+    :param disk: disk of the node
+    :param tree: host source directory
+    :param profile: ``mke2fs`` profile
+    """
+    names = [f"file-with-a-long-name-{i:03d}" for i in range(300)]
+    for name in names:
+        _file(tree / "d" / name, 10, 1)
+    disk.mkfs(profile, tree)
+    disk.debugfs_write([f"rm /d/{name}" for name in names])
+    assert disk.inode("/d")["size"] > 4096
+    disk.mount()
+    fstl_pass(f"err rmdir {MNT}/d OK")
+    disk.umount()
+    disk.fsck()
+    assert "/d/" not in disk.debugfs("ls -p /")
+
+
 RMDIR_TREE_BUG = (
     "fs/lwext4/lwext4_vfs.c: lwext4_rmdir() calls ext4_dir_rm(), which "
     "removes a directory with all its content instead of ENOTEMPTY"
