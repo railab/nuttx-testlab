@@ -232,5 +232,13 @@ Defconfigs ``hw-nuc-*`` of the ``qemu-intel64`` board: 12 CPUs
   session. The ``rtbench`` block of its config has the CPUs and
   priorities. The host builds the UDP peer with ``gcc``.
 
+- ``nuc-hw-ostest``: defconfig ``hw-nuc-ostest``, the upstream NTFC
+  tests (``ostest``, cmocka suites, file system, memory and driver tests)
+  from ``external/nuttx-ntfc-testing``, which ``run.sh`` fetches with
+  ``repo_init.sh --ntfc-testing``. Tests of programs or options that the
+  build does not have are skipped.
+- ``nuc-hw-ostest-knsh``: defconfig ``hw-nuc-ostest-knsh``, the same
+  tests in a kernel build.
+
 NTFC keeps the build of a session: remove ``build/hw/nuc/<defconfig>``
 after a change of the defconfig.

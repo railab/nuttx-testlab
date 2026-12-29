@@ -5908,3 +5908,12 @@ Source: ``ntfc/tests/realtime/test_realtime.py``, parser
    * - ``test_rtbench_udp``
      - 10000 UDP requests at 1 kHz to the host: each reply arrives within
        50 ms. The latency is printed and saved only.
+
+Upstream NTFC tests
+-------------------
+
+Sessions ``nuc-hw-ostest`` and ``nuc-hw-ostest-knsh``
+(``ntfc/manifest-hw-nuc.yaml``) run
+`nuttx-ntfc-testing <https://github.com/apache/nuttx-ntfc-testing>`_ on
+hardware. The tests are described there; none of them is in this
+repository.

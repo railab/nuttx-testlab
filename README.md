@@ -36,14 +36,16 @@ Manifests: `ntfc/manifest-ci-{sim,qemu-armv8a,rv-virt,rv-virt64,qemu-intel64}.ya
 environment variable of the same name (or the matching input of the
 `tests` workflow):
 
-| Variable     | Default                                |
-|--------------|----------------------------------------|
-| `NUTTX_REPO` | `https://github.com/apache/nuttx`      |
-| `NUTTX_REF`  | `master`                               |
-| `APPS_REPO`  | `https://github.com/apache/nuttx-apps` |
-| `APPS_REF`   | `master`                               |
-| `NTFC_REPO`  | `https://github.com/apache/nuttx-ntfc` |
-| `NTFC_REF`   | `main`                                 |
+| Variable            | Default                                        |
+|---------------------|------------------------------------------------|
+| `NUTTX_REPO`        | `https://github.com/apache/nuttx`              |
+| `NUTTX_REF`         | `master`                                       |
+| `APPS_REPO`         | `https://github.com/apache/nuttx-apps`         |
+| `APPS_REF`          | `master`                                       |
+| `NTFC_REPO`         | `https://github.com/apache/nuttx-ntfc`         |
+| `NTFC_REF`          | `main`                                         |
+| `NTFC_TESTING_REPO` | `https://github.com/apache/nuttx-ntfc-testing` |
+| `NTFC_TESTING_REF`  | `main`                                         |
 
 A ref can be a branch, a tag, or a full 40-character commit SHA:
 

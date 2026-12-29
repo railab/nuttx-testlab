@@ -101,6 +101,14 @@ template=$(echo "$sel" | sed -n 1p)
 [ -n "$testpath" ] || testpath=$(echo "$sel" | sed -n 2p)
 modules=$(echo "$sel" | sed -n 3p)
 
+case "$testpath" in
+  external/nuttx-ntfc-testing*)
+    grep -q '^ntfc-testing ' external/sources.txt \
+      || sh repo_init.sh --ntfc-testing
+    check_source ntfc-testing "$NTFC_TESTING_REPO" "$NTFC_TESTING_REF"
+    ;;
+esac
+
 # Console port: HW_PORT or the only /dev/ttyACM*
 
 port="${HW_PORT:-}"

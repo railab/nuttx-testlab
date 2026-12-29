@@ -38,7 +38,10 @@ Rules for working in this repo. Humans: start with
   `https://github.com/apache/nuttx-ntfc` @ `main`; every value overridable
   by environment variable (`NUTTX_REPO`, `NUTTX_REF`, `APPS_REPO`,
   `APPS_REF`, `NTFC_REPO`, `NTFC_REF`) and by the matching
-  `workflow_dispatch` input.
+  `workflow_dispatch` input. `https://github.com/apache/nuttx-ntfc-testing`
+  @ `main` (`NTFC_TESTING_REPO`, `NTFC_TESTING_REF`) is fetched only by
+  the hardware sessions that run it and has no input. Do not copy its
+  tests into this repo.
 - Defconfigs live in this repo under
   `boards/<arch>/<chip>/<board>/configs/<scenario>/defconfig`, mirroring
   the upstream NuttX board path (out-of-tree configuration:

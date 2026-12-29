@@ -33,8 +33,8 @@ Flow overview
 Sources
 -------
 
-``sources.env`` holds the default NuttX and nuttx-apps repositories and
-refs:
+``sources.env`` holds the default repositories and refs of NuttX,
+nuttx-apps, NTFC and the upstream NTFC tests:
 
 .. code-block:: text
 
@@ -42,6 +42,10 @@ refs:
    NUTTX_REF="${NUTTX_REF:-master}"
    APPS_REPO="${APPS_REPO:-https://github.com/apache/nuttx-apps}"
    APPS_REF="${APPS_REF:-master}"
+   NTFC_REPO="${NTFC_REPO:-https://github.com/apache/nuttx-ntfc}"
+   NTFC_REF="${NTFC_REF:-main}"
+   NTFC_TESTING_REPO="${NTFC_TESTING_REPO:-https://github.com/apache/nuttx-ntfc-testing}"
+   NTFC_TESTING_REF="${NTFC_TESTING_REF:-main}"
 
 Each value can be overridden by an environment variable of the same
 name. ``repo_init.sh``:
@@ -49,8 +53,9 @@ name. ``repo_init.sh``:
 1. Sources ``sources.env``.
 2. Refuses to run if ``external/`` already exists, unless ``-f``/
    ``--force`` is given (which removes it first).
-3. Shallow-fetches ``NUTTX_REPO``/``NUTTX_REF`` into ``external/nuttx``
-   and ``APPS_REPO``/``APPS_REF`` into ``external/apps`` (``git init``,
+3. Shallow-fetches ``NUTTX_REPO``/``NUTTX_REF`` into ``external/nuttx``,
+   ``APPS_REPO``/``APPS_REF`` into ``external/apps`` and
+   ``NTFC_REPO``/``NTFC_REF`` into ``external/nuttx-ntfc`` (``git init``,
    ``git remote add origin``, ``git fetch --depth 1``,
    ``git checkout FETCH_HEAD``; a ref may be a branch, a tag, or a
    full 40-character commit SHA).
@@ -60,6 +65,11 @@ name. ``repo_init.sh``:
 5. Writes ``external/sources.txt`` with one line per source
    (``<name> <repo> <ref> <resolved-sha>``), used later for the
    step/job summary.
+
+``repo_init.sh --ntfc-testing`` adds ``NTFC_TESTING_REPO``/
+``NTFC_TESTING_REF`` as ``external/nuttx-ntfc-testing`` to an
+``external/`` that exists. ``tools/hw/run.sh`` calls it for the sessions
+that run these tests (``ostest`` sessions in :doc:`hardware`).
 
 ``external/`` is not tracked in git.
 
