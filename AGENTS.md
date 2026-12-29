@@ -13,7 +13,7 @@ Rules for working in this repo. Humans: start with
 | `testenv/`      | Host-side network setup scripts for multi-node scenarios          |
 | `Documentation/`| Architecture and test-case documentation (Sphinx, RST)            |
 | `tools/docker/` | Docker image and runner used for local/CI reproduction            |
-| `tools/hw/`     | Host-native hardware session runner and probe listing             |
+| `tools/hw/`     | Host-native hardware session runner, probe listing and PXE boot   |
 | `.github/`      | PR checks (lint + tests), nightly, manual tests, Docker image publish |
 | `external/`     | NuttX + nuttx-apps sources, fetched by `repo_init.sh` (not in git) |
 
@@ -113,6 +113,10 @@ Signed-off-by: AuthorName <Valid@EmailAddress>
 - `ntfc/configs/hw/<board>/<defconfig>/config.yaml.in` uses `@PORT@` and
   `@PROBE@`; ports and probe serials (`HW_PORT`, `HW_PROBE`) are never
   committed.
+- Boards without a debug probe boot over PXE (`tools/hw/pxe/`); their
+  sessions are named `<board>-hw-<scenario>` and run existing test
+  modules (`testpath: ntfc/tests/<area>`). Host NICs and MAC addresses
+  are never committed.
 - Board devices and their `hwtl` arguments live in
   `ntfc/tests/hw/_hw_rig.py`.
 - Use only devices that the upstream board code registers.

@@ -1858,7 +1858,9 @@ Per board ``ntfc/manifest-hw-<board>.yaml`` and
 serial``, ``@PORT@``/``@PROBE@`` placeholders), run on the host with
 ``tools/hw/run.sh``; boards and sessions in :doc:`hardware`. Manifest
 sessions use ``testpath: ntfc/tests`` with the NTFC module
-``Testlab_Hw``, which ``run.sh`` passes as ``--modules``.
+``Testlab_Hw``, which ``run.sh`` passes as ``--modules``. Sessions of
+the ``nuc`` board boot over PXE (``tools/hw/pxe``) and use the
+``testpath`` of an existing module, without ``modules``.
 
 Docker image and runner
 ------------------------

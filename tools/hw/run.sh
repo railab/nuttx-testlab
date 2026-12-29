@@ -12,12 +12,13 @@
 #
 # Environment:
 #   HW_PORT   board console (default: the only /dev/ttyACM*)
-#   HW_PROBE  debug probe serial (default: USB serial of HW_PORT)
+#   HW_PROBE  debug probe serial (default: USB serial of HW_PORT); not
+#             used by boards that boot over PXE
 
 set -eu
 
 usage() {
-  sed -n '4,15p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '4,16p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -118,10 +119,11 @@ port=$(readlink -f "$port")
 [ -c "$port" ] || die "$port is not a character device"
 
 # Probe serial: HW_PROBE or the USB serial number of the console's
-# debug probe (ST-LINK: as is; J-Link: without leading zeros)
+# debug probe (ST-LINK: as is; J-Link: without leading zeros). Not needed
+# if the template does not use it (PXE boot)
 
 probe="${HW_PROBE:-}"
-if [ -z "$probe" ]; then
+if [ -z "$probe" ] && grep -v '^#' "$template" | grep -q @PROBE@; then
   usbdev=$(readlink -f "/sys/class/tty/${port##*/}/device/.." || true)
   vid=$(cat "$usbdev/idVendor" 2>/dev/null || true)
   serial=$(cat "$usbdev/serial" 2>/dev/null || true)

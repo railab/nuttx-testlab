@@ -4,7 +4,8 @@ Hardware sessions
 =================
 
 Real boards, one connected at a time, one defconfig per session. No
-wiring. Tests: ``hw`` module in :doc:`test-cases`.
+wiring. Tests: ``hw`` module in :doc:`test-cases`; an x86-64 PC booted
+over the network: `PXE sessions`_.
 
 Running
 -------
@@ -29,7 +30,8 @@ Host tools: ``arm-none-eabi-gcc``, ``cmake``, ``ninja``,
   its ``config.yaml.in`` to ``result/hw/<board>/<session>/config.yaml``:
   ``@PORT@`` is ``HW_PORT`` or the only ``/dev/ttyACM*`` (error if none
   or several), ``@PROBE@`` is ``HW_PROBE`` or the USB serial number of
-  the console's probe (J-Link: leading zeros dropped).
+  the console's probe (J-Link: leading zeros dropped). Templates without
+  ``@PROBE@`` need no probe (`PXE sessions`_).
 - Runs ``python -m ntfc test --confpath ... --testpath ... --modules ...
   --flash`` on the host: build, flash, reset, tests. NTFC results go to
   ``result/<timestamp>/``.
@@ -178,3 +180,38 @@ Session names are ``<board>-hw-net1``:
   configuration, the F439ZI is the same chip with the crypto processor),
   console USART3 (ST-LINK VCP), LAN8742A PHY.
 - ``stm32h573i-dk-hw-net1``: console USART1 (ST-LINK VCP), LAN8742A PHY.
+
+PXE sessions
+------------
+
+An x86-64 PC (Intel NUC, board name ``nuc``) that boots over the
+network and has its console on a 16550 PCI serial card (AX99100,
+``125b:9100``), 115200 8N1. One host NIC is cabled to the PC, network
+boot is first in its boot order. No debug probe.
+
+Host tools: ``dnsmasq``, ``grub-mknetdir`` with the ``x86_64-efi`` and
+``i386-pc`` GRUB modules, and an x86-64 ``gcc``.
+
+.. code-block:: sh
+
+   sudo ip addr add 10.0.1.1/24 dev <nic>
+   sudo PXE_IF=<nic> tools/hw/pxe/serve.sh          # keep running
+   HW_PORT=/dev/<tty> tools/hw/run.sh nuc nuc-hw-smoke
+
+- ``serve.sh``: DHCP and TFTP server on ``PXE_IF``, network
+  ``PXE_NET`` (default ``10.0.1``, host ``.1``), TFTP root
+  ``PXE_TFTP`` (default ``/srv/tftp``).
+- ``stage.sh <nuttx-elf>``: NTFC ``flash`` command. Copies the image to
+  the TFTP root and writes the ``grub.cfg`` that boots it. The TFTP root
+  must be writable for the user that runs the session.
+- ``reboot.sh <port>``: NTFC ``reboot`` command. Sends ``reboot``, then
+  the force-panic character for a shell that does not run
+  (``TTY_FORCE_PANIC``, ``BOARD_RESET_ON_ASSERT=2``). A PC that takes no
+  serial interrupts, or that does not run NuttX, needs a power cycle.
+
+Defconfigs ``hw-nuc-*`` of the ``qemu-intel64`` board: 12 CPUs
+(``SMP``), console on the PCI serial card. Sessions:
+
+- ``nuc-hw-smoke``: defconfig ``hw-nuc-smoke``, the tests of
+  ``ntfc/tests/smoke``; the options of the ``smoke-smp`` defconfig and
+  the Intel igc Ethernet driver.

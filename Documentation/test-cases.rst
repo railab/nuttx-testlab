@@ -60,6 +60,10 @@ Targets, build and manifest sessions:
      - ``ntfc/configs/qemu-intel64/smoke-smp/config.yaml``
      - ``qemu-intel64-smoke-smp``
      - ``ntfc/manifest-ci-qemu-intel64.yaml``
+   * - nuc (SMP, :doc:`hardware`)
+     - ``ntfc/configs/hw/nuc/hw-nuc-smoke/config.yaml.in``
+     - ``nuc-hw-smoke``
+     - ``ntfc/manifest-hw-nuc.yaml``
 
 All sessions run ``testpath: ntfc/tests/smoke``. The ``smoke-smp``
 sessions use the ``smoke`` defconfig with ``CONFIG_SMP=y`` (4 CPUs;
