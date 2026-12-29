@@ -25,11 +25,9 @@ Expectations are quoted from the UEFI Specification 2.10, chapter 5.
 from typing import Callable, Dict, List
 
 import pytest
-from _fs_common import kv
 from _part_images import Gpt, Part, change_header, mbr_image, record
 from _partition_common import (
     KnownBugError,
-    NodeDownError,
     get_disk,
     host_parts,
     node_parts,
@@ -55,20 +53,6 @@ BACKUP_BUG = (
     "fs/partition/fs_gpt.c: parse_gpt_partition() takes the place of the "
     "backup header from AlternateLBA of the corrupt primary header, not "
     "from the size of the device"
-)
-HEADER_SIZE_BUG = (
-    "fs/partition/fs_gpt.c: gpt_header_is_valid() uses HeaderSize as the "
-    "length of the CRC without checking it"
-)
-NUM_ENTRIES_BUG = (
-    "fs/partition/fs_gpt.c: gpt_alloc_verify_entries() computes the size "
-    "of the entry array in 32 bits; the product wraps, a small array is "
-    "read and parse_gpt_partition() runs past it"
-)
-SMALL_ENTRY_BUG = (
-    "fs/partition/fs_gpt.c: gpt_alloc_verify_entries() accepts entries "
-    "smaller than struct gpt_entry_s; parse_gpt_partition() runs past the "
-    "array"
 )
 PROTECTIVE_BUG = (
     "fs/partition/fs_mbr.c: parse_mbr_partition() reports a record of "
@@ -298,7 +282,6 @@ def test_gpt_backup_place(name: str) -> None:
     assert found.good(SOME), found
 
 
-@_known(HEADER_SIZE_BUG)
 def test_gpt_header_size_huge() -> None:
     """A HeaderSize of 0xffffffff in the primary: the backup is used.
 
@@ -310,10 +293,7 @@ def test_gpt_header_size_huge() -> None:
     disk = get_disk()
     disk.load(image)
     assert host_parts(disk) == SOME
-    try:
-        found = node_parts(disk)
-    except NodeDownError as down:
-        raise KnownBugError(str(down)) from down
+    found = node_parts(disk)
     assert found.good(SOME), found
 
 
@@ -377,7 +357,6 @@ def test_gpt_both_damaged(name: str) -> None:
     _no_partitions(image)
 
 
-@_known(NUM_ENTRIES_BUG)
 def test_gpt_num_entries_huge() -> None:
     """A table that claims a 4 GiB entry array is not valid.
 
@@ -393,39 +372,26 @@ def test_gpt_num_entries_huge() -> None:
     disk = get_disk()
     disk.load(image)
     assert host_parts(disk) == []
-    try:
-        found = node_parts(disk)
-    except NodeDownError as down:
-        raise KnownBugError(str(down)) from down
-    if SOME[0] in found.parts:
-        raise KnownBugError(found.parts[:5])
+    found = node_parts(disk)
     assert found.parts == [], found
 
 
-def test_gpt_num_entries_round(request: pytest.FixtureRequest) -> None:
+def test_gpt_num_entries_round() -> None:
     """An entry array of 4 GiB less 128 bytes is not valid.
 
     As ``test_gpt_num_entries_huge``, with 2^25 - 1 entries: the size
     fits in 32 bits, rounded up to blocks it does not.
-
-    :param request: pytest request of the test
     """
-    if kv("CONFIG_ARCH_RV32"):
-        request.applymarker(_known(NUM_ENTRIES_BUG))
     image = Gpt(SOME[:1], num_entries=1).image()
     for offset in (HEAD, BACKUP):
         change_header(image, offset, num_entries=2**25 - 1)
     disk = get_disk()
     disk.load(image)
     assert host_parts(disk) == []
-    try:
-        found = node_parts(disk)
-    except NodeDownError as down:
-        raise KnownBugError(str(down)) from down
+    found = node_parts(disk)
     assert found.parts == [], found
 
 
-@_known(SMALL_ENTRY_BUG)
 @pytest.mark.parametrize("entry_size", [1, 16, 64])
 def test_gpt_entry_small(entry_size: int) -> None:
     """A table with entries smaller than 128 bytes is not valid.
@@ -448,8 +414,7 @@ def test_gpt_entry_small(entry_size: int) -> None:
     disk.load(image)
     assert host_parts(disk) == []
     found = node_parts(disk)
-    if found.parts:
-        raise KnownBugError(found.parts[:5])
+    assert found.parts == [], found
 
 
 # Protective MBR

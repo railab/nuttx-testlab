@@ -60,12 +60,6 @@ RX_VERDICT_RE = r"nettl: (PASS|FAIL) rx=(\d+) err=(\d+)[\r\n]"
 PARK_COUNT = 50
 PARK_LEN = 64
 
-UDP_READAHEAD_THROTTLE_BUG = (
-    "net/udp/udp_callback.c: udp_datahandler() chains RX IOBs into the "
-    "read-ahead queue without honoring CONFIG_IOB_THROTTLE, so a flood "
-    "empties the pool and blocks throttled writers such as sendto()"
-)
-
 
 @pytest.fixture(autouse=True)
 def reboot_after_failure(request: pytest.FixtureRequest) -> Iterator[None]:
@@ -80,21 +74,6 @@ def reboot_after_failure(request: pytest.FixtureRequest) -> Iterator[None]:
     if report is not None and (report.failed or hasattr(report, "wasxfail")):
         for product in pytest.products:
             assert product.reboot(), f"{product.name}: reboot failed"
-
-
-def _expect_failure(
-    request: pytest.FixtureRequest,
-    applies: bool,
-    reason: str,
-) -> None:
-    """Mark the test as an expected failure.
-
-    :param request: pytest request
-    :param applies: apply the mark
-    :param reason: the defect that makes the test fail
-    """
-    if applies:
-        request.applymarker(pytest.mark.xfail(strict=True, reason=reason))
 
 
 def _core(node: int) -> Any:
@@ -152,20 +131,12 @@ def test_drv_frame_sizes(
 
 
 @pytest.mark.parametrize("peer", PEERS)
-def test_drv_rx_overload_recovery(
-    request: pytest.FixtureRequest, net_leak: LeakCheck, peer: str
-) -> None:
+def test_drv_rx_overload_recovery(net_leak: LeakCheck, peer: str) -> None:
     """The node survives a UDP flood and then carries TCP normally.
 
-    :param request: pytest request
     :param net_leak: IOB leak check
     :param peer: ``host`` or ``node1``
     """
-    unbounded = _iob_conf("CONFIG_NET_RECV_BUFSIZE") == 0
-    if unbounded and peer == "host":
-        pytest.skip(UDP_READAHEAD_THROTTLE_BUG)  # fails only sometimes
-
-    _expect_failure(request, unbounded, UDP_READAHEAD_THROTTLE_BUG)
     nettl_server(0, udp=True, port=6300, addr=NODE_IPS[0])
     if peer == "host":
         assert host_udp_flood(NODE_IPS[0], 6300, 10.0, FLOOD_LEN) > 0

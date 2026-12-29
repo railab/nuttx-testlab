@@ -809,15 +809,6 @@ def test_ext4_rmdir_emptied(disk: Disk, tree: Path, profile: str) -> None:
     assert "/d/" not in disk.debugfs("ls -p /")
 
 
-RMDIR_TREE_BUG = (
-    "fs/lwext4/lwext4_vfs.c: lwext4_rmdir() calls ext4_dir_rm(), which "
-    "removes a directory with all its content instead of ENOTEMPTY"
-)
-RENAME_TREE_BUG = (
-    "lwext4 ext4_frename() (src/ext4.c) fails with EEXIST for an existing "
-    "directory, so VFS mountptrename() removes it with lwext4_rmdir(), "
-    "which calls the recursive ext4_dir_rm()"
-)
 UNLINK_DIR_BUG = (
     "lwext4 ext4_fremove() (src/ext4.c, used by lwext4_unlink()) returns "
     "EOK for a directory and removes nothing"
@@ -830,16 +821,10 @@ UNLINK_DIR_BUG = (
         pytest.param(
             "rmdir {0}/d",
             "ENOTEMPTY|EEXIST",
-            marks=pytest.mark.xfail(
-                strict=True, reason=RMDIR_TREE_BUG, raises=KnownBugError
-            ),
         ),
         pytest.param(
             "rename {0}/empty {0}/d",
             "ENOTEMPTY|EEXIST",
-            marks=pytest.mark.xfail(
-                strict=True, reason=RENAME_TREE_BUG, raises=KnownBugError
-            ),
         ),
         pytest.param(
             "unlink {0}/d",

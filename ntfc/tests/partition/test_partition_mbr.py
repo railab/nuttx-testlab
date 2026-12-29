@@ -55,16 +55,6 @@ EXT_SIZE = 8192
 GAP = 63  # Sectors from an EBR to its logical drive
 LINK_BACK = 0x100000000 - GAP  # Added to EXT + GAP in 32 bits: EXT
 
-CHAIN_BUG = (
-    "fs/partition/fs_mbr.c: parse_mbr_partition() adds the start of the "
-    "second EBR entry to the start of the logical drive, not to the "
-    "start of the extended partition"
-)
-ENDLESS_BUG = (
-    "fs/partition/fs_mbr.c: parse_mbr_partition() follows EBR links "
-    "without a limit and without checking them against the extended "
-    "partition: a link that leads back never ends"
-)
 RANGE_BUG = (
     "fs/partition/fs_mbr.c: parse_mbr_partition() does not compare a "
     "partition with the size of the device"
@@ -239,7 +229,6 @@ def test_mbr_extended(kind: int) -> None:
 
 
 @pytest.mark.parametrize("count", [2, 5])
-@_known(CHAIN_BUG)
 def test_mbr_logical(count: int) -> None:
     """All logical drives of an extended partition are found.
 
@@ -257,8 +246,6 @@ def test_mbr_logical(count: int) -> None:
     disk.load(image)
     assert host_parts(disk) == parts
     found = node_parts(disk)
-    if found.parts[:2] == parts[:2] and found.parts != parts:
-        raise KnownBugError(found)
     assert found.good(parts), found
 
 
@@ -280,7 +267,7 @@ def test_mbr_ebr_no_signature() -> None:
     "link",
     [
         pytest.param(0, id="itself"),
-        pytest.param(LINK_BACK, id="outside", marks=_known(ENDLESS_BUG)),
+        pytest.param(LINK_BACK, id="outside"),
     ],
 )
 def test_mbr_ebr_bad_link(link: int) -> None:
@@ -299,12 +286,10 @@ def test_mbr_ebr_bad_link(link: int) -> None:
     disk.load(image)
     assert host_parts(disk) == parts
     found = node_parts(disk)
-    if found.endless:
-        raise KnownBugError(found.parts[:5])
+    assert not found.endless, found.parts[:5]
     assert found.parts == parts
 
 
-@_known(CHAIN_BUG)
 def test_mbr_ebr_loop() -> None:
     """A loop of links between the EBRs does not keep the parser busy.
 
@@ -320,8 +305,6 @@ def test_mbr_ebr_loop() -> None:
     assert host_parts(disk) == parts
     found = node_parts(disk)
     assert not found.endless, found.parts[:5]
-    if found.parts == parts[:2]:
-        raise KnownBugError(found)
     assert all(part in found.parts for part in parts), found
     assert all(part in parts for part in found.parts), found
 

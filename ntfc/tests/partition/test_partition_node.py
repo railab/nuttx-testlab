@@ -28,13 +28,11 @@ from pathlib import Path
 from typing import Dict, Iterator
 
 import pytest
-from _fs_common import fields, fstl, fstl_pass, kv, pattern, run
+from _fs_common import fields, fstl, fstl_pass, pattern, run
 from _part_images import Gpt, Part, mbr_image, record
 from _partition_common import (
     NODE_DIR,
     Disk,
-    KnownBugError,
-    NodeDownError,
     get_disk,
     parttl,
     verdict,
@@ -51,12 +49,6 @@ PARTS = {
     "b": Part(2048 + 4096, 4096, "b"),
     "c": Part(12000, 7, "c"),
 }
-
-UNDERFLOW_BUG = (
-    "fs/driver/fs_blockpartition.c: part_read() and part_write() limit "
-    "the count to nsectors - start_sector, which wraps when the start is "
-    "after the end: the parent gets about 2^32 sectors to transfer"
-)
 
 
 @pytest.fixture
@@ -179,15 +171,9 @@ def _driver_call(disk: Disk, cmd: str, sector: int, count: int) -> None:
     """
     part, before = PARTS["a"], disk.content()
     room = max(part.count - sector, 0)
-    try:
-        got = verdict(f"{cmd} {NODE_DIR}/a {sector} {count}")
-    except NodeDownError as down:
-        raise KnownBugError(str(down)) from down
+    got = verdict(f"{cmd} {NODE_DIR}/a {sector} {count}")
     after = disk.content()
-    leaked = int(got["changed"]) > room * 512
-    if room == 0 and (leaked or _others(after, part) != _others(before, part)):
-        raise KnownBugError(got)
-    assert not leaked, got
+    assert int(got["changed"]) <= room * 512, got
     assert _others(after, part) == _others(before, part)
     assert int(got["ret"]) <= room, got
     again = verdict(f"rd {NODE_DIR}/a 0 1")
@@ -197,9 +183,7 @@ def _driver_call(disk: Disk, cmd: str, sector: int, count: int) -> None:
 
 @pytest.mark.parametrize("cmd", ["rd", "wr"])
 @pytest.mark.parametrize("place", ["across", "at-end", "after"])
-def test_partition_driver_end(
-    request: pytest.FixtureRequest, disk: Disk, cmd: str, place: str
-) -> None:
+def test_partition_driver_end(disk: Disk, cmd: str, place: str) -> None:
     """The block driver of a partition gives no access past its end.
 
     ``register_blockpartition()``: "nsectors - The number of sectors in
@@ -207,18 +191,10 @@ def test_partition_driver_end(
     checks of ``read()`` and ``write()``: the call may fail or transfer
     less, must not touch other sectors, and the node works afterwards.
 
-    :param request: pytest request
     :param disk: disk with registered partitions
     :param cmd: ``rd`` or ``wr``
     :param place: where the four sectors are
     """
-    if place == "after" and not kv("CONFIG_SIM_HOSTFS"):
-        # The loop device of the simulator refuses the wrong request
-        request.node.add_marker(
-            pytest.mark.xfail(
-                strict=True, reason=UNDERFLOW_BUG, raises=KnownBugError
-            )
-        )
     count = PARTS["a"].count
     sector = {"across": count - 2, "at-end": count, "after": count + 1}
     _driver_call(disk, cmd, sector[place], 4)
