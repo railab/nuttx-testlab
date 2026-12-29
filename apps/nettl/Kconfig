@@ -23,7 +23,8 @@ config TESTLAB_NETTL_PRIORITY
 
 config TESTLAB_NETTL_STACKSIZE
 	int "nettl stack size"
-	default 4096
+	default 4096 if DEFAULT_TASK_STACKSIZE < 4096
+	default DEFAULT_TASK_STACKSIZE
 
 config TESTLAB_NETTL_BUFSIZE
 	int "nettl I/O buffer size"

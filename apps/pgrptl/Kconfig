@@ -28,6 +28,7 @@ config TESTLAB_PGRPTL_PRIORITY
 
 config TESTLAB_PGRPTL_STACKSIZE
 	int "pgrptl stack size"
-	default 4096
+	default 4096 if DEFAULT_TASK_STACKSIZE < 4096
+	default DEFAULT_TASK_STACKSIZE
 
 endif
