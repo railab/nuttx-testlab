@@ -5155,8 +5155,8 @@ Kconfig help. See "Web servers" in :doc:`architecture`. Sessions:
      - 33 downloads by 5 clients are intact.
    * - ``test_uip_abort``
      - Clients that reset or close within the request end their server thread.
-   * - ``test_uip_abort_response``
-     - 1000 clients that reset a download, while another one runs, end their server thread.
+   * - ``test_uip_sendfile_reset``
+     - sendfile() returns when the peer resets the connection while it looks for the hardware address.
    * - ``test_uip_leak``
      - Good, bad and unfinished requests leave no thread, connection, heap or IOB behind.
    * - ``test_thttpd_get``

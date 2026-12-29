@@ -24,13 +24,24 @@ host.
 """
 
 import socket
+import struct
 import subprocess
-import threading
 import time
-from contextlib import suppress
-from typing import List
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, suppress
+from pathlib import Path
+from typing import Iterator, List
 
 import pytest
+from _net_common import HOST_IP
+from _net_raw import (
+    BRIDGE,
+    ETH_P_IP,
+    HOST_MAC,
+    BridgeCapture,
+    mac_bytes,
+    node_mac,
+)
 from _web_common import (
     DOCROOT,
     NODE,
@@ -76,6 +87,11 @@ MAXPATH = 64
 #: A served file whose path has the longest length the server takes
 LONGEST = "/f/" + "n" * (MAXPATH - 1 - len(DOCROOT) - len("/f/"))
 FILES[LONGEST[3:]] = b"longest name\n"
+
+ETH_P_ARP = 0x0806
+
+#: Host port of ``webtl sendfile``
+SENDFILE_PORT = 5680
 
 #: Listen backlog of the server
 CLIENTS = 5
@@ -566,56 +582,99 @@ def test_uip_abort() -> None:
     settle(lambda: tasks() <= before, "threads")
 
 
-def _download(stop: threading.Event) -> None:
-    """Download a file again and again.
+def _arp_reply(mac: bytes) -> bytes:
+    """Build the ARP reply that gives the node the address of the host.
 
-    :param stop: ends the downloads
+    :param mac: MAC address of the node
+    :return: Ethernet frame
     """
-    while not stop.is_set():
-        with suppress(OSError):
-            exchange(UIP_PORT, build("/f/200000.bin"))
+    host = mac_bytes(HOST_MAC)
+    return (
+        mac
+        + host
+        + struct.pack("!HHHBBH", ETH_P_ARP, 1, ETH_P_IP, 6, 4, 2)
+        + host
+        + socket.inet_aton(HOST_IP)
+        + mac
+        + socket.inet_aton(NODE)
+    )
 
 
-def _reset_download(delay: float) -> None:
-    """Request a file and reset the connection.
+def _is_arp_request(frame: bytes) -> bool:
+    """Match an ARP request of the node for the host.
 
-    :param delay: seconds from the end of the request to the reset
+    :param frame: Ethernet frame
+    :return: True for such a request
     """
-    data = build("/f/200000.bin")
-    with suppress(ConnectionResetError):
-        sock = connect(UIP_PORT)
-        sock.sendall(data[:-2])
-        time.sleep(0.003)
-        sock.sendall(data[-2:])
-        end = time.perf_counter() + delay
-        while time.perf_counter() < end:
-            pass
-        reset(sock)
+    return (
+        frame[20:22] == b"\x00\x01"
+        and frame[28:32] == socket.inet_aton(NODE)
+        and frame[38:42] == socket.inet_aton(HOST_IP)
+    )
 
 
-def test_uip_abort_response(request: pytest.FixtureRequest) -> None:
-    """Clients that reset a download end their server thread.
+@contextmanager
+def _no_arp_replies() -> Iterator[None]:
+    """Keep the kernel of the host from answering ARP requests."""
+    ctl = Path(f"/proc/sys/net/ipv4/conf/{BRIDGE}/arp_ignore")
+    old = ctl.read_text()
+    ctl.write_text("8")
+    try:
+        yield
+    finally:
+        ctl.write_text(old)
 
-    The reset comes 0 to 1 ms after the request, while another client
-    keeps the server and the network busy.
+
+def _reset_sendfile(mac: bytes) -> str:
+    """Reset a connection while sendfile() looks for the host's address.
+
+    The node asks for the address inside sendfile().  It gets the RST
+    first, then the ARP reply that ends its wait.
+
+    :param mac: MAC address of the node
+    :return: verdict of ``webtl sendfile``
     """
-    if not core().conf.kv_check("CONFIG_ARCH_SIM"):
-        request.applymarker(SENDFILE_RACE_BUG)
-    reboot()
+    with (
+        socket.create_server((HOST_IP, SENDFILE_PORT)) as srv,
+        BridgeCapture(ETH_P_ARP) as cap,
+        ThreadPoolExecutor(1) as pool,
+    ):
+        srv.settimeout(20)
+        verdict = pool.submit(
+            core().sendCommandReadUntilPattern,
+            f"webtl sendfile {HOST_IP} {SENDFILE_PORT} {DOCROOT}/f/4380.bin",
+            pattern=r"webtl: (PASS|FAIL) .*",
+            timeout=30,
+        )
+        sock = srv.accept()[0]
+        with _no_arp_replies():
+            sock.sendall(b"g")
+            asked = cap.frames(10, _is_arp_request, count=1)
+            reset(sock)
+            cap.send(_arp_reply(mac))
+            out = str(verdict.result().output)
+    assert asked, f"no ARP request in sendfile(): {out}"
+    return out
+
+
+@SENDFILE_RACE_BUG
+def test_uip_sendfile_reset() -> None:
+    """sendfile() returns when the peer resets the connection.
+
+    The reset comes while sendfile() waits for the hardware address of the
+    peer.  RFC 9293 3.10.7.4: "If the RST bit is set, then any outstanding
+    RECEIVEs and SEND should receive "reset" responses."  A host that
+    answers after the last ARP retry (100 ms) gets another try.
+    """
     serve("webtl", UIP_PORT, FILES, "/f/a.txt")
-    before = tasks()
-    stop = threading.Event()
-    load = threading.Thread(target=_download, args=(stop,))
-    with broken_by("^TimeoutError|threads left"):
-        load.start()
-        try:
-            for i in range(1000):
-                _reset_download(i % 20 * 50e-6)
-        finally:
-            stop.set()
-            load.join()
-        _alive()
-        settle(lambda: tasks() <= before, "threads")
+    mac = node_mac(core())
+    with broken_by("sendfile\\(\\) does not return"):
+        for _ in range(5):
+            out = _reset_sendfile(mac)
+            assert "webtl: " in out, f"sendfile() does not return: {out}"
+            if "webtl: PASS" in out:
+                return
+        raise AssertionError(out)
 
 
 def _errors() -> None:

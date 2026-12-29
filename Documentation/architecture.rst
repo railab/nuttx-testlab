@@ -676,6 +676,10 @@ them something to run:
   serves the files and script functions of
   ``apps/examples/webserver``. Prints ``webtl: FAIL server returned
   errno=<n>`` when the server ends.
+- ``webtl sendfile <address> <port> <path>``: connects to a server, waits
+  for one byte, deletes the ARP entry of the server and calls
+  ``sendfile()``. Verdict: ``webtl: PASS|FAIL sendfile ret=<n>
+  errno=<n>``, PASS when it fails with ``ECONNRESET`` or ``EPIPE``.
 - ``webcgi``: a CGI program for ``thttpd``; the query is the command:
   ``env`` (arguments and meta-variables, default), ``echo`` (request
   body), ``bytes+<n>``, ``status+<code>``, ``location+<uri>``, ``lf``

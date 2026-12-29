@@ -24,12 +24,20 @@
 #include <nuttx/config.h>
 
 #include <sys/param.h>
+#include <sys/sendfile.h>
+#include <sys/socket.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "netutils/httpd.h"
+#include "netutils/netlib.h"
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -44,6 +52,13 @@
 #define WEBTL_SCRIPT  "webtl-bytes"
 
 #define WEBTL_CHUNK   256
+
+/* "webtl sendfile" needs an address that sendfile() has to look up */
+
+#if defined(CONFIG_NET_SENDFILE) && defined(CONFIG_NET_ARP_SEND) && \
+    defined(CONFIG_NETUTILS_NETLIB)
+#  define WEBTL_SENDFILE 1
+#endif
 
 /****************************************************************************
  * Private Function Prototypes
@@ -147,6 +162,56 @@ static void webtl_script(FAR struct httpd_state *pstate, FAR char *arg)
 }
 #endif
 
+#ifdef WEBTL_SENDFILE
+/****************************************************************************
+ * Name: webtl_sendfile
+ *
+ * Description:
+ *   Connect to a server, wait for one byte from it, forget its hardware
+ *   address and send a file with sendfile().  The server resets the
+ *   connection while sendfile() looks for the address: sendfile() must
+ *   return the error.
+ *
+ ****************************************************************************/
+
+static int webtl_sendfile(FAR const char *addr, FAR const char *port,
+                          FAR const char *path)
+{
+  struct sockaddr_in server;
+  ssize_t ret = -1;
+  bool pass = false;
+  char go;
+  int fd;
+  int sd;
+
+  memset(&server, 0, sizeof(server));
+  server.sin_family = AF_INET;
+  server.sin_port   = htons(atoi(port));
+  inet_pton(AF_INET, addr, &server.sin_addr);
+
+  fd = open(path, O_RDONLY);
+  sd = socket(AF_INET, SOCK_STREAM, 0);
+  if (fd < 0 || sd < 0 ||
+      connect(sd, (FAR struct sockaddr *)&server, sizeof(server)) < 0 ||
+      recv(sd, &go, 1, 0) != 1 ||
+      netlib_del_arpmapping(&server, NULL) < 0)
+    {
+      printf("webtl: FAIL sendfile setup errno=%d\n", errno);
+    }
+  else
+    {
+      ret  = sendfile(sd, fd, NULL, WEBTL_CHUNK);
+      pass = ret < 0 && (errno == ECONNRESET || errno == EPIPE);
+      printf("webtl: %s sendfile ret=%zd errno=%d\n",
+             pass ? "PASS" : "FAIL", ret, ret < 0 ? errno : 0);
+    }
+
+  close(sd);
+  close(fd);
+  return pass ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+#endif
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -155,12 +220,20 @@ static void webtl_script(FAR struct httpd_state *pstate, FAR char *arg)
  * Name: main
  *
  * Description:
- *   Serve HTTP on port 80 until the server fails.
+ *   Serve HTTP on port 80 until the server fails, or run
+ *   "webtl sendfile <address> <port> <path>".
  *
  ****************************************************************************/
 
 int main(int argc, FAR char *argv[])
 {
+#ifdef WEBTL_SENDFILE
+  if (argc == 5 && strcmp(argv[1], "sendfile") == 0)
+    {
+      return webtl_sendfile(argv[2], argv[3], argv[4]);
+    }
+#endif
+
   httpd_init();
 
 #ifdef CONFIG_NETUTILS_HTTPD_CGIPATH
