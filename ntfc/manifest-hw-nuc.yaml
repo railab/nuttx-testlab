@@ -11,3 +11,13 @@ sessions:
   - name: "nuc-hw-smoke"
     confpath: ntfc/configs/hw/nuc/hw-nuc-smoke/config.yaml.in
     testpath: ntfc/tests/smoke
+  - name: "nuc-hw-pgrp"
+    confpath: ntfc/configs/hw/nuc/hw-nuc-pgrp/config.yaml.in
+    testpath: ntfc/tests/pgrp
+  - name: "nuc-hw-pgrp-knsh"
+    confpath: ntfc/configs/hw/nuc/hw-nuc-pgrp-knsh/config.yaml.in
+    testpath: ntfc/tests/pgrp
+  - name: "nuc-hw-net1"
+    confpath: ntfc/configs/hw/nuc/hw-nuc-net1/config.yaml.in
+    testpath: ntfc/tests/hw/test_hw_eth.py
+    modules: "Testlab_Hw"

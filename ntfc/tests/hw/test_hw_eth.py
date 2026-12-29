@@ -86,13 +86,19 @@ def _nsh(cmd: str, pattern: str = r"nsh> ", timeout: int = 10) -> str:
 
 
 def _board_ip() -> str:
-    """Return the DHCP address of eth0, waiting for it."""
+    """Return the DHCP address of eth0, waiting for it.
+
+    A build without ``CONFIG_NETINIT_DHCPC`` asks for it here, when the link
+    is up: the DHCP client gives up at once if it is not.
+    """
+    renew = not _core().conf.kv_check("CONFIG_NETINIT_DHCPC")
     for _ in range(30):
-        found = re.search(
-            r"inet addr:(\d+\.\d+\.\d+\.\d+)", _nsh("ifconfig eth0")
-        )
+        out = _nsh("ifconfig eth0")
+        found = re.search(r"inet addr:(\d+\.\d+\.\d+\.\d+)", out)
         if found and found.group(1) != "0.0.0.0":
             return found.group(1)
+        if renew and "RUNNING" in out:
+            _nsh("renew eth0", timeout=30)
         time.sleep(1)
     pytest.fail("eth0 has no address")
     return ""

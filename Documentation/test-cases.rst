@@ -5094,6 +5094,8 @@ Sessions of the ``hw`` module (``modules: Testlab_Hw``, defconfig
 
 Ethernet sessions (the Ethernet tests above, defconfig ``configs/hw-net1``
 of the board): ``nucleo-f439zi-hw-net1``, ``stm32h573i-dk-hw-net1``.
+``nuc-hw-net1`` runs the same tests on the x86-64 PC (`PXE sessions` in
+:doc:`hardware`), which has no throughput floors.
 
 ``web`` module
 --------------
@@ -5329,6 +5331,10 @@ controlling terminal.
      - ``ntfc/manifest-ci-rv-virt.yaml``
    * - ``rv-virt64-pgrp-knsh``
      - ``ntfc/manifest-ci-rv-virt64.yaml``
+   * - ``nuc-hw-pgrp``
+     - ``ntfc/manifest-hw-nuc.yaml``
+   * - ``nuc-hw-pgrp-knsh``
+     - ``ntfc/manifest-hw-nuc.yaml``
 
 .. list-table::
    :header-rows: 1

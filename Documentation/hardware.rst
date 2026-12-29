@@ -215,3 +215,16 @@ Defconfigs ``hw-nuc-*`` of the ``qemu-intel64`` board: 12 CPUs
 - ``nuc-hw-smoke``: defconfig ``hw-nuc-smoke``, the tests of
   ``ntfc/tests/smoke``; the options of the ``smoke-smp`` defconfig and
   the Intel igc Ethernet driver.
+- ``nuc-hw-pgrp``: defconfig ``hw-nuc-pgrp``, the tests of
+  ``ntfc/tests/pgrp`` in a flat build.
+- ``nuc-hw-pgrp-knsh``: defconfig ``hw-nuc-pgrp-knsh``, the same tests in
+  a kernel build. The programs are in the ROMFS that the board links into
+  the image (``genromfs`` and ``xxd`` on the host).
+- ``nuc-hw-net1``: defconfig ``hw-nuc-net1``, the Ethernet tests of
+  ``ntfc/tests/hw/test_hw_eth.py`` on ``eth0`` (igc), the NIC that is also
+  used for PXE. ``serve.sh`` gives the address. The link comes up seconds
+  after ``ifup`` and the DHCP client does not wait for it, so the build
+  has no ``NETINIT_DHCPC`` and the test runs ``renew eth0``.
+
+NTFC keeps the build of a session: remove ``build/hw/nuc/<defconfig>``
+after a change of the defconfig.

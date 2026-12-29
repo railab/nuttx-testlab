@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Template rendered by tools/hw/run.sh (@PORT@ console).
+# Booted over PXE: tools/hw/pxe/serve.sh must be running.
+
+config:
+  cwd: './external'
+  build_dir: './build/hw/nuc/hw-nuc-net1'
+
+product:
+  name: "nuc-hw-net1"
+  cores:
+    core0:
+      name: 'main'
+      device: 'serial'
+      exec_path: '@PORT@'
+      exec_args: '115200,n,8,1'
+      boot_timeout: 180
+      defconfig: '../../boards/x86_64/qemu/qemu-intel64/configs/hw-nuc-net1'
+      flash: './tools/hw/pxe/stage.sh $IMAGE_ELF'
+      reboot: './tools/hw/pxe/reboot.sh @PORT@'
