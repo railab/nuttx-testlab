@@ -366,6 +366,9 @@ def _mount(fstype: str, path: str) -> None:
 def _answers(port: int, path: str) -> Optional[bool]:
     """Ask a server for a file.
 
+    The response is read to its end: a close before that resets the
+    connection.
+
     :param port: TCP port
     :param path: URI of a served file
     :return: True after a good response, False without a listener, None
@@ -374,7 +377,7 @@ def _answers(port: int, path: str) -> Optional[bool]:
     try:
         with connect(port, timeout=5) as sock:
             sock.sendall(build(path))
-            return b" 200 " in sock.recv(100) or None
+            return b" 200 " in recv_all(sock)[:100] or None
     except ConnectionRefusedError:
         return False
     except OSError:
