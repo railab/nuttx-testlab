@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# No NSH requirement as in ../ntfc.yaml: the tests also run on Linux.
+
+module: "Testlab"

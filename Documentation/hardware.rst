@@ -201,13 +201,14 @@ Host tools: ``dnsmasq``, ``grub-mknetdir`` with the ``x86_64-efi`` and
 - ``serve.sh``: DHCP and TFTP server on ``PXE_IF``, network
   ``PXE_NET`` (default ``10.0.1``, host ``.1``), TFTP root
   ``PXE_TFTP`` (default ``/srv/tftp``).
-- ``stage.sh <nuttx-elf>``: NTFC ``flash`` command. Copies the image to
-  the TFTP root and writes the ``grub.cfg`` that boots it. The TFTP root
-  must be writable for the user that runs the session.
+- ``stage.sh <image>``: NTFC ``flash`` command. Copies the image, a NuttX
+  ELF file or a Linux bzImage, to the TFTP root, writes the ``grub.cfg``
+  that boots it and removes images that were staged more than a day ago.
+  The TFTP root must be writable for the user that runs the session.
 - ``reboot.sh <port>``: NTFC ``reboot`` command. Sends ``reboot``, then
   the force-panic character for a shell that does not run
   (``TTY_FORCE_PANIC``, ``BOARD_RESET_ON_ASSERT=2``). A PC that takes no
-  serial interrupts, or that does not run NuttX, needs a power cycle.
+  serial interrupts, or that hangs in Linux, needs a power cycle.
 
 Defconfigs ``hw-nuc-*`` of the ``qemu-intel64`` board: 12 CPUs
 (``SMP``), console on the PCI serial card. Sessions:
@@ -225,13 +226,17 @@ Defconfigs ``hw-nuc-*`` of the ``qemu-intel64`` board: 12 CPUs
   used for PXE. ``serve.sh`` gives the address. The link comes up seconds
   after ``ifup`` and the DHCP client does not wait for it, so the build
   has no ``NETINIT_DHCPC`` and the test runs ``renew eth0``.
-
 - ``nuc-hw-rtbench``: defconfig ``hw-nuc-rtbench``, the latency tests of
   ``ntfc/tests/realtime`` (:doc:`realtime`). Idle CPUs poll
   (``ARCH_X86_64_IDLE_NOP``): CPU load and power are high for the whole
   session. The ``rtbench`` block of its config has the CPUs and
   priorities. The host builds the UDP peer with ``gcc``.
-
+- ``nuc-hw-rtbench-linux-plain``, ``nuc-hw-rtbench-linux-rt``: the same
+  tests on Linux, without and with PREEMPT_RT. The ``linux`` key of the
+  session in the manifest is the image: ``run.sh`` builds it if
+  ``build/linux/<image>`` is missing, and stages it. The kernel has no
+  driver of the second NIC (e1000e), so that ``eth0`` is the igc NIC as on
+  NuttX.
 - ``nuc-hw-ostest``: defconfig ``hw-nuc-ostest``, the upstream NTFC
   tests (``ostest``, cmocka suites, file system, memory and driver tests)
   from ``external/nuttx-ntfc-testing``, which ``run.sh`` fetches with
@@ -241,4 +246,5 @@ Defconfigs ``hw-nuc-*`` of the ``qemu-intel64`` board: 12 CPUs
   tests in a kernel build.
 
 NTFC keeps the build of a session: remove ``build/hw/nuc/<defconfig>``
-after a change of the defconfig.
+after a change of the defconfig, and ``build/linux/<image>`` after a change
+in ``tools/linux`` or ``apps/rtbench``.

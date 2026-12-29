@@ -14,6 +14,7 @@ Rules for working in this repo. Humans: start with
 | `Documentation/`| Architecture and test-case documentation (Sphinx, RST)            |
 | `tools/docker/` | Docker image and runner used for local/CI reproduction            |
 | `tools/hw/`     | Host-native hardware session runner, probe listing and PXE boot   |
+| `tools/linux/`  | Linux image (plain, PREEMPT_RT) for the real-time comparison      |
 | `.github/`      | PR checks (lint + tests), nightly, manual tests, Docker image publish |
 | `external/`     | NuttX + nuttx-apps sources, fetched by `repo_init.sh` (not in git) |
 
@@ -120,6 +121,9 @@ Signed-off-by: AuthorName <Valid@EmailAddress>
   sessions are named `<board>-hw-<scenario>` and run existing test
   modules (`testpath: ntfc/tests/<area>`). Host NICs and MAC addresses
   are never committed.
+- `linux: "<variant>"` in a session boots an image of
+  `tools/linux/build.sh` instead of NuttX; only for comparisons, such as
+  `ntfc/tests/realtime`.
 - Board devices and their `hwtl` arguments live in
   `ntfc/tests/hw/_hw_rig.py`.
 - Use only devices that the upstream board code registers.
@@ -129,7 +133,7 @@ Signed-off-by: AuthorName <Valid@EmailAddress>
 
 ```sh
 ./repo_init.sh                                         # fetch sources
-tox -c ntfc/tox.ini                                    # Python lint (ntfc/ and tools/ci/)
+tox -c ntfc/tox.ini                                    # Python lint (ntfc/, tools/ci/, tools/hw/)
 external/nuttx/tools/checkpatch.sh -f apps/*/*.c       # C style
 shellcheck $(git ls-files '*.sh')                     # shell style
 python -m ntfc test --manifest ntfc/manifest-ci-sim.yaml

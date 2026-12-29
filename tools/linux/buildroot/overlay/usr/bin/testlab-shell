@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+#
+# Console shell with the prompt that the NTFC configs expect.
+
+export PS1='linux# '
+exec /bin/sh -i

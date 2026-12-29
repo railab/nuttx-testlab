@@ -24,6 +24,14 @@ sessions:
   - name: "nuc-hw-rtbench"
     confpath: ntfc/configs/hw/nuc/hw-nuc-rtbench/config.yaml.in
     testpath: ntfc/tests/realtime
+  - name: "nuc-hw-rtbench-linux-plain"
+    confpath: ntfc/configs/hw/nuc/linux-plain-rtbench/config.yaml.in
+    testpath: ntfc/tests/realtime
+    linux: "plain"
+  - name: "nuc-hw-rtbench-linux-rt"
+    confpath: ntfc/configs/hw/nuc/linux-rt-rtbench/config.yaml.in
+    testpath: ntfc/tests/realtime
+    linux: "rt"
   - name: "nuc-hw-ostest"
     confpath: ntfc/configs/hw/nuc/hw-nuc-ostest/config.yaml.in
     testpath: external/nuttx-ntfc-testing

@@ -76,7 +76,7 @@ else
   python=python3
 fi
 
-# Session lookup: confpath, testpath and modules, one per line
+# Session lookup: confpath, testpath, modules and Linux image, one per line
 
 sel=$("$python" - "$manifest" "$session" <<'PYEOF'
 import sys
@@ -90,6 +90,7 @@ for s in sessions:
         print(s["confpath"])
         print(s["testpath"])
         print(s.get("modules", ""))
+        print(s.get("linux", ""))
         sys.exit(0)
 print("hw: unknown session %s, valid: %s"
       % (name, " ".join(s["name"] for s in sessions)), file=sys.stderr)
@@ -100,6 +101,7 @@ PYEOF
 template=$(echo "$sel" | sed -n 1p)
 [ -n "$testpath" ] || testpath=$(echo "$sel" | sed -n 2p)
 modules=$(echo "$sel" | sed -n 3p)
+linux=$(echo "$sel" | sed -n 4p)
 
 case "$testpath" in
   external/nuttx-ntfc-testing*)
@@ -166,6 +168,14 @@ esac
 echo "hw: $board $session port=$port probe=$probe testpath=$testpath" \
   "modules=$modules"
 cat external/sources.txt
+
+# NTFC builds and stages only NuttX. It reboots the board when it starts
+
+if [ -n "$linux" ]; then
+  img="build/linux/$linux/bzImage"
+  [ -f "$img" ] || tools/linux/build.sh "$linux"
+  tools/hw/pxe/stage.sh "$img"
+fi
 
 exec "$python" -m ntfc test --confpath "$outdir/config.yaml" \
   --testpath "$testpath" ${modules:+--modules "$modules"} --flash

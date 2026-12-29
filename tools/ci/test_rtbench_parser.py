@@ -33,7 +33,7 @@ END = "RTBENCH_END r1 PASS\n"
 FRAME = "nsh> RTBENCH_BEGIN r1\n" + READY + JSON + END
 
 
-@pytest.mark.parametrize("prompt", ["", "nsh> "])
+@pytest.mark.parametrize("prompt", ["", "nsh> ", "linux# "])
 def test_frame(prompt: str) -> None:
     """A complete run, with and without a prompt before the summary."""
     run = parse_rtbench(FRAME.replace("{", prompt + "{"), "r1", "load")

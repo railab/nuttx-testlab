@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The "null::sysinit" entries of the Buildroot inittab need /dev/null before
+# devtmpfs is mounted in an initramfs. Without an id they use the console.
+
+::sysinit:/bin/mount -t proc proc /proc
+::sysinit:/bin/mount -o remount,rw /
+::sysinit:/bin/mkdir -p /dev/pts /dev/shm
+::sysinit:/bin/mount -a
+::sysinit:/bin/hostname -F /etc/hostname
+::sysinit:/etc/init.d/rcS
+
+console::respawn:/sbin/getty -L -n -l /usr/bin/testlab-shell console 115200 vt100
+
+::shutdown:/etc/init.d/rcK
+::shutdown:/bin/umount -a -r

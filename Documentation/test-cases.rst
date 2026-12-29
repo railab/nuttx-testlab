@@ -5887,8 +5887,9 @@ package.
 Source: ``ntfc/tests/realtime/test_realtime.py``, parser
 ``ntfc/tests/_rtbench.py``. Latency of a 1 kHz ``SCHED_FIFO`` thread
 (``rtbench``), 60000 cycles per run after 1000 warm-up cycles, deadline
-1 ms. Method and scenarios: :doc:`realtime`. Session: ``nuc-hw-rtbench``
-(``ntfc/manifest-hw-nuc.yaml``).
+1 ms. Method and scenarios: :doc:`realtime`. Sessions: ``nuc-hw-rtbench``
+on NuttX, ``nuc-hw-rtbench-linux-plain`` and ``nuc-hw-rtbench-linux-rt`` on
+Linux (``ntfc/manifest-hw-nuc.yaml``).
 
 .. list-table::
    :header-rows: 1
@@ -5897,8 +5898,9 @@ Source: ``ntfc/tests/realtime/test_realtime.py``, parser
    * - Test
      - PASS criterion
    * - ``test_rtbench_clock``
-     - ``CLOCK_MONOTONIC`` never goes back, no read fails, and the timer
-       frequency is ``timer_hz`` of the session config.
+     - ``CLOCK_MONOTONIC`` never goes back, no read fails, 20 s of the
+       target are 20 s of the host (0.2 %), and the timer frequency is
+       ``timer_hz`` of the session config, if it has one.
    * - ``test_rtbench_periodic_idle``
      - No missed deadline and no skipped cycle on an idle system.
    * - ``test_rtbench_periodic_same_core``
@@ -5908,6 +5910,15 @@ Source: ``ntfc/tests/realtime/test_realtime.py``, parser
    * - ``test_rtbench_udp``
      - 10000 UDP requests at 1 kHz to the host: each reply arrives within
        50 ms. The latency is printed and saved only.
+   * - ``test_linux_rt_setup``
+     - Linux only: real-time throttling and timer migration are off, idle
+       CPUs poll, the CPU of the thread is isolated and has no tick, the
+       governor of every CPU is ``performance``, and the kernel is the one
+       of the session.
+   * - ``test_linux_cyclictest``
+     - Linux only: idle (``idle``) and with the load on the CPU of the
+       thread (``same-core``), the averages of ``rtbench`` and
+       ``cyclictest`` differ by 25 % at most. The maxima are printed only.
 
 Upstream NTFC tests
 -------------------

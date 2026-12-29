@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Template rendered by tools/hw/run.sh (@PORT@ console), which also
+# stages the image: tools/hw/pxe/serve.sh must be running.
+
+config:
+  cwd: '.'
+  build_dir: './build/linux/rt'
+
+product:
+  name: "nuc-hw-rtbench-linux-rt"
+  rtbench:
+    cpu: 2
+    priority: 80
+    load_cpu: 0
+    load_priority: 10
+    linux: 'rt'
+  cores:
+    core0:
+      name: 'main'
+      os: 'linux'
+      prompt: 'linux# '
+      device: 'serial'
+      exec_path: '@PORT@'
+      exec_args: '115200,n,8,1'
+      boot_timeout: 180
+      read_poll_interval: 0.01
+      elf_path: './build/linux/rt/bzImage'
+      app_bindir: './build/linux/rt/bin'
+      reboot: './tools/hw/pxe/reboot.sh @PORT@'

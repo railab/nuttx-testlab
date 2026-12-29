@@ -70,9 +70,78 @@ Results
   the verdict; ``wake_max_ns`` of the UDP run is a target time.
 - QEMU results say nothing about hardware.
 - Compare systems with the same idle mode. The ``hw-nuc-rtbench``
-  defconfig polls when idle (``ARCH_X86_64_IDLE_NOP``); with a halted CPU
-  the wake-up of the CPU is part of the latency.
+  defconfig polls when idle (``ARCH_X86_64_IDLE_NOP``) and Linux runs with
+  ``idle=poll``; with a halted CPU the wake-up of the CPU is part of the
+  latency.
+
+``test_rtbench_clock`` compares the clock of the target with the clock of
+the host first: all latencies are wrong if it is too fast or too slow.
 
 Every run is saved as ``rtbench/<run id>.json`` in the result directory
-of the session, with the name of the session (``product``) and the
-``scenario``.
+of the session, with the name of the session (``product``), the
+``scenario``, the start of the SHA-256 of the image (``image``) and the
+answer to ``uname`` (``system``).
+
+Comparison with Linux
+---------------------
+
+``tools/linux/build.sh plain|rt`` builds a Linux image for the same PC
+with Buildroot, in ``build/linux/<variant>/``. ``plain`` has
+``PREEMPT_NONE``, ``rt`` the PREEMPT_RT patch. Kernel, patch and Buildroot
+have fixed versions and checked hashes. The first build needs about 150 MB
+of downloads and builds a toolchain. Host tools: ``bc``, ``cpio``,
+``curl``, ``make``, ``rsync``, ``unzip``, ``xz``, ``gcc`` with a static C
+library.
+
+The image is one file: the kernel contains the root file system and the
+command line. Both variants have the same settings:
+
+- Command line (``CONFIG_CMDLINE`` in ``linux.config``): 12 CPUs, polling
+  when idle, CPU 2 isolated without tick and RCU callbacks, interrupts on
+  CPU 0, watchdogs off. The RCU threads have a higher priority than the
+  load, which would starve them on its CPU.
+- ``sysctl.conf``: no limit for real-time threads, no timer migration.
+- Kernel: 1000 Hz, ``performance`` governor. SELinux, auditing, scheduler
+  statistics and the debug options of ``x86_64_defconfig`` in the kernel
+  entry code are off. ``build.sh`` fails if the kernel config is not as in
+  ``linux*.config``.
+
+``test_linux_rt_setup`` checks the main settings on the running system.
+``test_linux_cyclictest`` compares the average of ``rtbench`` with the one
+of ``cyclictest``, idle and with the load on the same CPU. ``cyclictest``
+shows a larger maximum: it has no warm-up, and its first 50 cycles alone
+reach 22 us on ``plain`` with the load. All other tests are the same as on
+NuttX. The priorities differ, but not their
+order: measured thread above the load, on Linux also above the interrupt
+threads (50).
+
+The systems still differ in ways that cost Linux time, and the result is
+one of the whole systems, not of their schedulers:
+
+- Linux runs ``rtbench`` as a process with its own address space and enters
+  the kernel with a system call. In the flat NuttX build ``rtbench`` is part
+  of the kernel image: no system calls, no memory protection.
+- Linux has the CPU vulnerability mitigations that its default config
+  selects for the CPU. NuttX has none.
+- ``nohz_full`` removes the tick from CPU 2, but makes every kernel entry on
+  it slower.
+- NuttX does not control the CPU frequency, it keeps the setting of the
+  firmware. Linux uses the ``performance`` governor.
+
+One session is one boot of one system. To compare, repeat the sessions in
+changing order and print all results:
+
+.. code-block:: sh
+
+   sessions="nuc-hw-rtbench nuc-hw-rtbench-linux-plain nuc-hw-rtbench-linux-rt"
+   for i in 1 2 3 4 5; do
+     for s in $(shuf -e $sessions); do
+       HW_PORT=/dev/<tty> tools/hw/run.sh nuc "$s" || true
+     done
+   done
+   python tools/hw/rtbench_report.py
+
+Runs of different images are in different rows. ``avg`` is over all
+cycles, ``max`` the median of the maxima of the runs and ``worst`` the
+largest of them, in us. ``misses`` counts missed and skipped cycles,
+``failed`` runs without ``PASS``.

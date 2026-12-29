@@ -26,16 +26,19 @@ from typing import Any
 import pytest
 
 
-def nsh(cmd: str, pattern: str = r"nsh> ", timeout: int = 10) -> str:
-    """Run an NSH command on the board.
+def nsh(cmd: str, pattern: str = "", timeout: int = 10) -> str:
+    """Run a shell command on the board.
 
     :param cmd: command
-    :param pattern: pattern that ends the output
+    :param pattern: pattern that ends the output (default: the prompt)
     :param timeout: timeout in seconds
     :return: output up to ``pattern``
     """
-    ret = pytest.product.core(0).sendCommandReadUntilPattern(
-        cmd, pattern=pattern, timeout=timeout
+    core = pytest.product.core(0)
+    ret = core.sendCommandReadUntilPattern(
+        cmd,
+        pattern=pattern or re.escape(core.prompt.decode()),
+        timeout=timeout,
     )
     return str(ret.output)
 
