@@ -1063,6 +1063,27 @@ frames, the last one device-writable)::
   ``rpmbtl: PASS`` when the ioctl succeeded, else ``rpmbtl: FAIL
   errno=<n>``.
 
+``apps/rtbench``
+~~~~~~~~~~~~~~~~
+
+``rtbench`` (``CONFIG_TESTLAB_RTBENCH``, ``depends on NET_IPv4 &&
+NET_UDP``) measures real-time latency, see :doc:`realtime`. The same
+source builds on Linux; the UDP peer is the host build::
+
+   rtbench clock    -r <id> [-n <reads>] [-T <s>]
+   rtbench periodic -r <id> -c <cpu> -p <prio> [-n <cycles>] [-w <warmup>]
+                    [-i <period us>] [-d <deadline us>]
+   rtbench load     -r <id> -c <cpu> -p <prio> [-T <s>]
+   rtbench udp      -r <id> -c <cpu> -p <prio> -H <address> [-P <port>]
+                    [-b <bytes>] [-t <timeout ms>] [options of periodic]
+   rtbench echo     -r <id> [-P <port>] [-n <packets>] [-t <timeout ms>]
+
+Output: ``RTBENCH_BEGIN <id>``, one JSON object (schema ``rtbench.v2``),
+``RTBENCH_END <id> PASS|FAIL``; ``load`` and ``echo`` print
+``RTBENCH_READY <id> <mode>`` when they start to work. The parser is
+``ntfc/tests/_rtbench.py``. ``tools/ci/unit-tests.sh`` tests the metrics
+(``apps/rtbench/test``) and the parser on the host.
+
 NTFC configs
 ------------
 

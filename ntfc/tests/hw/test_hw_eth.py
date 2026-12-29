@@ -32,6 +32,7 @@ import time
 from typing import Any, Dict, Optional, Tuple
 
 import pytest
+from _hw_net import board_ip, host_ip, nsh
 from _hw_rig import board
 from _netleak import iob_free_core
 
@@ -77,48 +78,11 @@ def _core() -> Any:
     return pytest.product.core(0)
 
 
-def _nsh(cmd: str, pattern: str = r"nsh> ", timeout: int = 10) -> str:
-    """Run an NSH command and return its output up to ``pattern``."""
-    ret = _core().sendCommandReadUntilPattern(
-        cmd, pattern=pattern, timeout=timeout
-    )
-    return str(ret.output)
-
-
-def _board_ip() -> str:
-    """Return the DHCP address of eth0, waiting for it.
-
-    A build without ``CONFIG_NETINIT_DHCPC`` asks for it here, when the link
-    is up: the DHCP client gives up at once if it is not.
-    """
-    renew = not _core().conf.kv_check("CONFIG_NETINIT_DHCPC")
-    for _ in range(30):
-        out = _nsh("ifconfig eth0")
-        found = re.search(r"inet addr:(\d+\.\d+\.\d+\.\d+)", out)
-        if found and found.group(1) != "0.0.0.0":
-            return found.group(1)
-        if renew and "RUNNING" in out:
-            _nsh("renew eth0", timeout=30)
-        time.sleep(1)
-    pytest.fail("eth0 has no address")
-    return ""
-
-
-def _host_ip(board_ip: str) -> str:
-    """Return the host address on the route to the board."""
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        s.connect((board_ip, 9))
-        return str(s.getsockname()[0])
-    finally:
-        s.close()
-
-
 @pytest.fixture(scope="module")
 def addrs() -> Tuple[str, str]:
     """Return (board, host) addresses."""
-    ip = _board_ip()
-    return ip, _host_ip(ip)
+    ip = board_ip()
+    return ip, host_ip(ip)
 
 
 def _ping(ip: str, *args: str, count: int = 1) -> str:
@@ -144,7 +108,7 @@ def _report(text: str) -> Optional[float]:
 
 def _server(cmd: str) -> None:
     """Start a background iperf server on the board."""
-    out = _nsh(cmd, pattern=r"mode=(tcp|udp)-server", timeout=5)
+    out = nsh(cmd, pattern=r"mode=(tcp|udp)-server", timeout=5)
     assert re.search(r"mode=(tcp|udp)-server", out), out
 
 
@@ -167,7 +131,7 @@ def _tcp_node_to_host(ip: str, host: str, port: int) -> Optional[float]:
 
     th = threading.Thread(target=sink, daemon=True)
     th.start()
-    out = _nsh(
+    out = nsh(
         f"iperf -c {host} -p {port} -t {WINDOW} -i {WINDOW}",
         pattern=r"iperf exit",
         timeout=WINDOW + 20,
@@ -301,8 +265,8 @@ def test_hw_eth_ifdown_ifup(addrs: Tuple[str, str]) -> None:
     _ping(ip, "-W", "1")
     before = _iob_free()
     for cycle in range(5):
-        _nsh("ifdown eth0")
-        _nsh("ifup eth0", timeout=15)
+        nsh("ifdown eth0")
+        nsh("ifup eth0", timeout=15)
 
         # ifup resets the PHY: wait for autonegotiation
 
@@ -334,7 +298,7 @@ def test_hw_eth_console_under_load(addrs: Tuple[str, str]) -> None:
     try:
         for n in range(300):
             tok = f"tok{n:05d}"
-            out = _nsh(f"echo {tok}", pattern=tok + r"\r?\n", timeout=3)
+            out = nsh(f"echo {tok}", pattern=tok + r"\r?\n", timeout=3)
             if not re.search(r"(^|\n)" + tok + r"\r?\n", out):
                 bad.append(n)
     finally:

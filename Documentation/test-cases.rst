@@ -5880,3 +5880,31 @@ package.
      - ``SAY`` prints on the console and sends nothing.
    * - ``test_chat_abort``
      - An ``ABORT`` string ends the script before the time limit.
+
+``realtime`` module
+-------------------
+
+Source: ``ntfc/tests/realtime/test_realtime.py``, parser
+``ntfc/tests/_rtbench.py``. Latency of a 1 kHz ``SCHED_FIFO`` thread
+(``rtbench``), 60000 cycles per run after 1000 warm-up cycles, deadline
+1 ms. Method and scenarios: :doc:`realtime`. Session: ``nuc-hw-rtbench``
+(``ntfc/manifest-hw-nuc.yaml``).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Test
+     - PASS criterion
+   * - ``test_rtbench_clock``
+     - ``CLOCK_MONOTONIC`` never goes back, no read fails, and the timer
+       frequency is ``timer_hz`` of the session config.
+   * - ``test_rtbench_periodic_idle``
+     - No missed deadline and no skipped cycle on an idle system.
+   * - ``test_rtbench_periodic_same_core``
+     - The same with a load of lower priority on the CPU of the thread.
+   * - ``test_rtbench_periodic_other_core``
+     - The same with the load on another CPU.
+   * - ``test_rtbench_udp``
+     - 10000 UDP requests at 1 kHz to the host: each reply arrives within
+       50 ms. The latency is printed and saved only.

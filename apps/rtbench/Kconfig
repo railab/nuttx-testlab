@@ -1,0 +1,34 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config TESTLAB_RTBENCH
+	tristate "rtbench: real-time latency benchmark"
+	default n
+	depends on NET_IPv4 && NET_UDP && !DISABLE_PTHREAD
+	---help---
+		Real-time latency benchmark, the same source on NuttX and Linux.
+		Modes: periodic (wake-up latency of a SCHED_FIFO thread), load
+		(CPU and memory load), udp (request and reply latency), echo (UDP
+		peer, Linux only) and clock (clock checks).  Prints one JSON
+		summary between RTBENCH_BEGIN and RTBENCH_END lines.
+
+if TESTLAB_RTBENCH
+
+config TESTLAB_RTBENCH_PROGNAME
+	string "Program name"
+	default "rtbench"
+
+config TESTLAB_RTBENCH_PRIORITY
+	int "rtbench task priority"
+	default 100
+
+config TESTLAB_RTBENCH_STACKSIZE
+	int "rtbench stack size"
+	default 65536
+	---help---
+		At least 16384: 8 KiB of stack are touched before a measurement
+		and the UDP mode has a 2 KiB packet buffer.
+
+endif

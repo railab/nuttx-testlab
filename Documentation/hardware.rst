@@ -226,5 +226,11 @@ Defconfigs ``hw-nuc-*`` of the ``qemu-intel64`` board: 12 CPUs
   after ``ifup`` and the DHCP client does not wait for it, so the build
   has no ``NETINIT_DHCPC`` and the test runs ``renew eth0``.
 
+- ``nuc-hw-rtbench``: defconfig ``hw-nuc-rtbench``, the latency tests of
+  ``ntfc/tests/realtime`` (:doc:`realtime`). Idle CPUs poll
+  (``ARCH_X86_64_IDLE_NOP``): CPU load and power are high for the whole
+  session. The ``rtbench`` block of its config has the CPUs and
+  priorities. The host builds the UDP peer with ``gcc``.
+
 NTFC keeps the build of a session: remove ``build/hw/nuc/<defconfig>``
 after a change of the defconfig.

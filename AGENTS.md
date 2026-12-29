@@ -134,6 +134,7 @@ tools/docker/run.sh ci-sim                             # same, in Docker
 pip install -r Documentation/requirements.txt          # docs
 sphinx-build -W -b html Documentation /tmp/testlab-docs # build docs
 python tools/ci/check-docs.py                          # check docs are current
+tools/ci/unit-tests.sh                                 # host unit tests (rtbench)
 tools/ci/build-hw.sh                                   # build hw-* defconfigs
 tools/hw/run.sh nucleo-g071rb nucleo-g071rb-hw-rig1    # one HW session
 ```

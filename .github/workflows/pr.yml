@@ -72,6 +72,11 @@ jobs:
       - name: Python lint (tox)
         run: tox -c ntfc/tox.ini
 
+      - name: Host unit tests
+        run: |
+          pip install pytest
+          tools/ci/unit-tests.sh
+
       - name: Install docs tools
         run: pip install -r Documentation/requirements.txt
 
