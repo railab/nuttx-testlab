@@ -46,6 +46,7 @@
 #define NREUSE          2000
 #define VALUE           0x1234
 #define LOW_PRIORITY    50
+#define HOLD_PRIORITY   (CONFIG_SCHED_LPWORKPRIORITY + 10)
 
 /****************************************************************************
  * Private Data
@@ -119,6 +120,56 @@ static int set_priority(int priority)
   param.sched_priority = priority;
   return sched_setparam(0, &param);
 }
+
+#ifdef CONFIG_SMP
+static FAR void *hold_cpu(FAR void *arg)
+{
+  FAR volatile bool *held = arg;
+
+  *held = true;
+  while (*held)
+    {
+    }
+
+  return NULL;
+}
+
+/* Keep all CPUs but one busy above the priority of the workers: they then
+ * preempt a caller with LOW_PRIORITY and end its requests before it goes on
+ */
+
+static int hold_cpus(FAR pthread_t *thread, FAR volatile bool *held)
+{
+  struct sched_param param;
+  pthread_attr_t attr;
+  cpu_set_t set;
+  int ret;
+  int i;
+
+  param.sched_priority = HOLD_PRIORITY;
+  pthread_attr_init(&attr);
+  pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);
+  pthread_attr_setschedpolicy(&attr, SCHED_FIFO);
+  pthread_attr_setschedparam(&attr, &param);
+  for (i = 1; i < CONFIG_NCPUS; i++)
+    {
+      CPU_ZERO(&set);
+      CPU_SET(i, &set);
+      pthread_attr_setaffinity_np(&attr, sizeof(set), &set);
+      held[i] = false;
+      ret = pthread_create(&thread[i], &attr, hold_cpu,
+                           (FAR void *)&held[i]);
+      CHECK(ret == 0, "pthread_create %d", ret);
+      while (!held[i])
+        {
+          usleep(1000);
+        }
+    }
+
+  pthread_attr_destroy(&attr);
+  return EXIT_SUCCESS;
+}
+#endif
 
 /* Submit a list of 'n' file requests with a list signal; the last 'nnop'
  * of them are LIO_NOP, request 'bad' reads a file open for writing only
@@ -487,7 +538,34 @@ int case_lio_signal(int argc, FAR char **argv)
 
 int case_lio_nop(int argc, FAR char **argv)
 {
-  return lio_rounds(3, 1, -1);
+  int ret;
+
+#ifdef CONFIG_SMP
+  volatile bool held[CONFIG_NCPUS];
+  pthread_t thread[CONFIG_NCPUS];
+  int i;
+
+  /* Block the signal first, the threads inherit the mask */
+
+  sig_setup(SIG_LIST);
+  ret = hold_cpus(thread, held);
+  if (ret != EXIT_SUCCESS)
+    {
+      return ret;
+    }
+#endif
+
+  ret = lio_rounds(3, 1, -1);
+
+#ifdef CONFIG_SMP
+  for (i = 1; i < CONFIG_NCPUS; i++)
+    {
+      held[i] = false;
+      pthread_join(thread[i], NULL);
+    }
+#endif
+
+  return ret;
 }
 
 /* The same with a read of a file that is open for writing only */
