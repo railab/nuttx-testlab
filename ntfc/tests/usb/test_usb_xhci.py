@@ -44,13 +44,18 @@ Expectations:
   the displacements (scale 1.0).
 - POSIX ``write()`` / ``read()`` on the FT232R tty: bytes written by the
   host chardev arrive unchanged and the echo returns unchanged.
+- USB 2.0 9.4.6, 9.6.1 / Table 9-8, 9.6.3 / Table 9-10 and 11.24.2.2:
+  ``/proc/usb`` (NuttX ``usbhost.rst``) and ``lsusb`` (NuttX ``lsusb``
+  documentation) show each device's address, port path, speed and
+  descriptors.  The reference is QEMU: ``info usb`` for address, port
+  and speed, the descriptor tables of its device models for the rest.
 """
 
 import re
 import socket
 import time
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Set, Tuple
+from typing import Any, Callable, Dict, Iterator, List, NamedTuple, Set, Tuple
 
 import pytest
 from _fs_common import fields, pattern
@@ -273,6 +278,18 @@ class Usb:
             self.qmp.cmd("blockdev-del", **{"node-name": dev_id})
             self._nodes.remove(dev_id)
 
+    def forget(self, dev_id: str) -> None:
+        """Drop a device that QEMU removed with the hub it was on.
+
+        :param dev_id: device id
+        """
+        ev = self.qmp.wait_event("DEVICE_DELETED", 10, device=dev_id)
+        assert ev is not None, f"{dev_id}: no DEVICE_DELETED"
+        self._devices.remove(dev_id)
+        if dev_id in self._nodes:
+            self.qmp.cmd("blockdev-del", **{"node-name": dev_id})
+            self._nodes.remove(dev_id)
+
     def cleanup(self) -> None:
         """Unplug whatever the test left plugged in."""
         for dev_id in reversed(list(self._devices)):
@@ -353,6 +370,786 @@ def test_usb_cold_plug_nodes() -> None:
         time.sleep(1)
         devs = _devs()
     assert want <= devs, sorted(devs)
+
+
+class Model(NamedTuple):
+    """Descriptors of a QEMU USB device model.
+
+    What the model answers to GET_DESCRIPTOR (QEMU 8.2 ``hw/usb``
+    ``USBDesc`` tables): device descriptor fields, the one
+    configuration and the class of its one interface.
+    """
+
+    vid: int
+    pid: int
+    bcd_device: int
+    dev_class: int
+    if_class: int
+    product: str
+    cfg_attr: int
+    max_power: int
+    #: speed in Mbit/s -> (bcdUSB, bMaxPacketSize0) at that speed
+    speeds: Dict[str, Tuple[int, int]]
+
+
+#: iManufacturer string of every QEMU model
+MANUFACTURER = "QEMU"
+
+_HID_SPEEDS = {"12": (0x0100, 8), "480": (0x0200, 64)}
+
+MODELS = {
+    "usb-kbd": Model(
+        vid=0x0627,
+        pid=0x0001,
+        bcd_device=0x0000,
+        dev_class=0,
+        if_class=3,
+        product="QEMU USB Keyboard",
+        cfg_attr=0xA0,
+        max_power=50,
+        speeds=_HID_SPEEDS,
+    ),
+    "usb-mouse": Model(
+        vid=0x0627,
+        pid=0x0001,
+        bcd_device=0x0000,
+        dev_class=0,
+        if_class=3,
+        product="QEMU USB Mouse",
+        cfg_attr=0xA0,
+        max_power=50,
+        speeds=_HID_SPEEDS,
+    ),
+    "usb-serial": Model(
+        vid=0x0403,
+        pid=0x6001,
+        bcd_device=0x0400,
+        dev_class=0,
+        if_class=0xFF,
+        product="QEMU USB SERIAL",
+        cfg_attr=0xA0,
+        max_power=50,
+        speeds={"12": (0x0200, 8)},
+    ),
+    "usb-hub": Model(
+        vid=0x0409,
+        pid=0x55AA,
+        bcd_device=0x0101,
+        dev_class=9,
+        if_class=9,
+        product="QEMU USB Hub",
+        cfg_attr=0xE0,
+        max_power=0,
+        speeds={"12": (0x0110, 8)},
+    ),
+    "usb-storage": Model(
+        vid=0x46F4,
+        pid=0x0001,
+        bcd_device=0x0000,
+        dev_class=0,
+        if_class=8,
+        product="QEMU USB HARDDRIVE",
+        cfg_attr=0xC0,
+        max_power=0,
+        speeds={"12": (0x0200, 8), "480": (0x0200, 64), "5000": (0x0300, 9)},
+    ),
+}
+
+#: The devices of config.yaml: QEMU id -> model
+COLD_DEVICES = {
+    "kbd0": "usb-kbd",
+    "mouse0": "usb-mouse",
+    "ser0": "usb-serial",
+    "hub0": "usb-hub",
+}
+
+#: Marks of the /proc/usb and lsusb tests
+PROC_USB = pytest.mark.dep_config("CONFIG_USBHOST_PROCFS")
+LSUSB = pytest.mark.cmd_check("lsusb_main")
+
+#: The one xHCI controller is bus 1, its controller number plus one
+BUS = 1
+
+#: ``qemu-xhci`` numbers its USB 3 ports first (``p3=8``: ports 1-8)
+#: and its USB 2 ports after them (9-16), so a device on QEMU root
+#: port N is on controller port N at SuperSpeed and 8 + N otherwise
+XHCI_USB3_PORTS = 8
+SUPER_SPEED = "5000"
+
+#: The attribute files of ``/proc/usb/<bus>-<devpath>``
+PROC_ATTRS = [
+    "busnum",
+    "devnum",
+    "devpath",
+    "speed",
+    "version",
+    "idVendor",
+    "idProduct",
+    "bcdDevice",
+    "bDeviceClass",
+    "bMaxPacketSize0",
+    "bNumConfigurations",
+    "bConfigurationValue",
+    "bNumInterfaces",
+    "bmAttributes",
+    "bMaxPower",
+    "manufacturer",
+    "product",
+    "serial",
+]
+
+#: Interface class names of ``lsusb -t`` (USB-IF class codes)
+CLASS_NAMES = {
+    3: "Human Interface Device",
+    8: "Mass Storage",
+    9: "Hub",
+    0xFF: "Vendor Specific Class",
+}
+
+INFO_USB_RE = re.compile(
+    r"Device (\d+)\.(\d+), Port ([\d.]+), Speed ([\d.]+) Mb/s, "
+    r"Product [^,\r\n]*, ID: (\S+)"
+)
+LSUSB_RE = re.compile(
+    r"^Bus (\d{3}) Device (\d{3}): ID ([0-9a-f]{4}):([0-9a-f]{4})( .*)?$",
+    re.MULTILINE,
+)
+HEXDUMP_RE = re.compile(r"^[0-9a-f]{4}: ((?:[0-9a-f]{2} )+)", re.MULTILINE)
+
+
+class QemuDev(NamedTuple):
+    """A device as QEMU's ``info usb`` shows it, and its model.
+
+    ``addr`` is the address the device took in SET_ADDRESS, ``port``
+    QEMU's port path (hub ports after the dots), ``speed`` in Mbit/s.
+    """
+
+    addr: int
+    port: str
+    speed: str
+    model: Model
+
+
+def _info_usb(qmp: Qmp, models: Dict[str, str]) -> Dict[str, QemuDev]:
+    """Return QEMU's view of the devices with the given ids.
+
+    :param qmp: QMP connection
+    :param models: QEMU device id -> model name
+    :return: device id -> QEMU's view of it
+    """
+    out = qmp.cmd("human-monitor-command", **{"command-line": "info usb"})
+    found = {
+        m.group(5): QemuDev(
+            int(m.group(2)), m.group(3), m.group(4), MODELS[models[m.group(5)]]
+        )
+        for m in INFO_USB_RE.finditer(str(out))
+        if m.group(5) in models
+    }
+    assert set(found) == set(models), out
+    return found
+
+
+def _devpath(dev: QemuDev) -> str:
+    """Return the port path of a device as the controller numbers it.
+
+    :param dev: QEMU's view of the device
+    :return: dot-separated port numbers from the root hub
+    """
+    root, dot, rest = dev.port.partition(".")
+    if dev.speed != SUPER_SPEED:
+        root = str(int(root) + XHCI_USB3_PORTS)
+    return root + dot + rest
+
+
+def _out_lines(cmd: str, timeout: int = 30) -> List[str]:
+    """Run an NSH command and return its output lines.
+
+    :param cmd: command line
+    :param timeout: seconds to wait for the prompt
+    :return: the lines after the echoed command, without the prompt
+    """
+    out = _run(cmd, timeout).replace("\r", "").split("\n")[1:]
+    return [ln for ln in out if ln and not ln.startswith("nsh>")]
+
+
+def _status(cmd: str, timeout: int = 30) -> Tuple[int, str]:
+    """Run an NSH command and return its exit status and output.
+
+    :param cmd: command line
+    :param timeout: seconds to wait for the prompt
+    :return: ``$?`` after the command, and its output
+    """
+    out = _run(cmd, timeout)
+    found = re.search(r"tl-rc=(\d+)", _run("echo tl-rc=$?"))
+    assert found, f"{cmd}: no exit status"
+    return int(found.group(1)), out
+
+
+def _proc_dirs() -> Set[str]:
+    """Return the device directories of ``/proc/usb``.
+
+    :return: ``<bus>-<devpath>`` names, empty without ``/proc/usb``
+    """
+    return {
+        ln.strip().rstrip("/")
+        for ln in _out_lines("ls /proc/usb")
+        if ln.startswith(" ") and ln.endswith("/")
+    }
+
+
+def _proc_attrs(name: str) -> Dict[str, str]:
+    """Read the attribute files of a ``/proc/usb`` directory.
+
+    :param name: ``<bus>-<devpath>``
+    :return: attribute -> value without the trailing newline
+    """
+    attrs = {}
+    for attr in PROC_ATTRS:
+        lines = _out_lines(f"cat /proc/usb/{name}/{attr}")
+        assert len(lines) == 1, f"{name}/{attr}: {lines}"
+        attrs[attr] = lines[0]
+    return attrs
+
+
+def _descriptors(path: str) -> bytes:
+    """Read a binary file of the node with ``hexdump``.
+
+    :param path: file path on the node
+    :return: file contents
+    """
+    out = _run(f"hexdump {path}").replace("\r", "")
+    return bytes.fromhex("".join(HEXDUMP_RE.findall(out)))
+
+
+def _le16(data: bytes, off: int) -> int:
+    """Return a little-endian 16-bit field.
+
+    :param data: descriptor bytes
+    :param off: field offset
+    :return: value
+    """
+    return data[off] | data[off + 1] << 8
+
+
+def _lsusb_line(dev: QemuDev) -> str:
+    """Return the ``lsusb`` line of a device.
+
+    :param dev: QEMU's view of the device
+    :return: ``Bus BBB Device DDD: ID vvvv:pppp <strings>``
+    """
+    return (
+        f"Bus {BUS:03d} Device {dev.addr:03d}: ID "
+        f"{dev.model.vid:04x}:{dev.model.pid:04x} "
+        f"{MANUFACTURER} {dev.model.product}"
+    )
+
+
+def _lsusb(args: str = "") -> Tuple[int, List[str]]:
+    """Run ``lsusb`` and return its exit status and device lines.
+
+    :param args: options
+    :return: exit status and the ``Bus ... Device ...`` lines
+    """
+    rc, out = _status(f"lsusb {args}".strip())
+    return rc, [m.group(0) for m in LSUSB_RE.finditer(out.replace("\r", ""))]
+
+
+def _by_addr(devs: Dict[str, QemuDev]) -> List[QemuDev]:
+    """Return devices in device number order.
+
+    :param devs: QEMU's view of the devices
+    :return: devices sorted by address
+    """
+    return sorted(devs.values(), key=lambda d: d.addr)
+
+
+def _settle(qmp: Qmp, models: Dict[str, str]) -> Dict[str, QemuDev]:
+    """Wait until ``/proc/usb`` has exactly the devices QEMU has.
+
+    QEMU shows a device's address only once the node has addressed it,
+    so its view is read again when the directories are there.
+
+    :param qmp: QMP connection
+    :param models: QEMU device id -> model name of every device
+    :return: device id -> QEMU's view of it
+    """
+    want = {f"{BUS}-{_devpath(d)}" for d in _info_usb(qmp, models).values()}
+    end = time.monotonic() + PLUG_TIMEOUT
+    dirs = _proc_dirs()
+    while dirs != want and time.monotonic() < end:
+        time.sleep(1)
+        dirs = _proc_dirs()
+    assert dirs == want, f"/proc/usb {sorted(dirs)}, QEMU {sorted(want)}"
+    return _info_usb(qmp, models)
+
+
+@pytest.fixture
+def cold(qmp: Qmp) -> Dict[str, QemuDev]:
+    """Return QEMU's view of the devices plugged in at boot.
+
+    :param qmp: QMP connection
+    :return: device id -> QEMU's view of it
+    """
+    return _settle(qmp, COLD_DEVICES)
+
+
+def _check_attrs(dev: QemuDev, serial: str = "") -> None:
+    """Check ``/proc/usb/<bus>-<devpath>`` against the device.
+
+    :param dev: QEMU's view of the device
+    :param serial: serial number QEMU was given, empty for its own
+    """
+    path = _devpath(dev)
+    got = _proc_attrs(f"{BUS}-{path}")
+    bcd_usb, mps0 = dev.model.speeds[dev.speed]
+    want = {
+        "busnum": str(BUS),
+        "devnum": str(dev.addr),
+        "devpath": path,
+        "speed": dev.speed,
+        "version": f"{bcd_usb >> 8:x}.{bcd_usb & 0xFF:02x}",
+        "idVendor": f"{dev.model.vid:04x}",
+        "idProduct": f"{dev.model.pid:04x}",
+        "bcdDevice": f"{dev.model.bcd_device:04x}",
+        "bDeviceClass": f"{dev.model.dev_class:02x}",
+        "bMaxPacketSize0": str(mps0),
+        "bNumConfigurations": "1",
+        "bConfigurationValue": "1",
+        "bNumInterfaces": "1",
+        "bmAttributes": f"{dev.model.cfg_attr:x}",
+        "bMaxPower": f"{dev.model.max_power * 2}mA",
+        "manufacturer": MANUFACTURER,
+        "product": dev.model.product,
+    }
+    if serial:
+        want["serial"] = serial
+    else:
+        got.pop("serial")
+    stripped = {k: v.strip() for k, v in got.items()}
+    assert stripped == want, f"{BUS}-{path}"
+
+
+@PROC_USB
+@pytest.mark.parametrize("dev_id", list(COLD_DEVICES))
+def test_usb_proc_usb_attributes(
+    cold: Dict[str, QemuDev], dev_id: str
+) -> None:
+    """``/proc/usb`` shows what the device reports in its descriptors.
+
+    USB 2.0 Table 9-8: ``idVendor`` "Vendor ID (assigned by the
+    USB-IF)", ``idProduct`` "Product ID (assigned by the
+    manufacturer)", ``bcdDevice`` "Device release number in
+    binary-coded decimal", ``iManufacturer`` / ``iProduct`` "Index of
+    string descriptor describing manufacturer" / "product"; Table 9-10:
+    ``bMaxPower`` "Expressed in 2 mA units (i.e., 50 = 100 mA)"; 9.4.6
+    SET_ADDRESS: "The wValue field specifies the device address to use
+    for all subsequent accesses."  NuttX ``usbhost.rst``: each device
+    has a directory ``<bus>-<devpath>``, devpath "the dot-separated
+    path of port numbers from the root hub, as the host controller and
+    the hubs number them".
+
+    PASS: the directory of the QEMU device holds its address
+    (``devnum``) and speed as QEMU's ``info usb`` shows them, and the
+    device and configuration descriptor values of its QEMU model.
+    """
+    _check_attrs(cold[dev_id])
+
+
+@PROC_USB
+def test_usb_proc_usb_descriptors(cold: Dict[str, QemuDev]) -> None:
+    """``descriptors`` holds the device and configuration descriptors.
+
+    USB 2.0 Table 9-8: ``bLength`` 18 "Size of this descriptor in
+    bytes", ``bDescriptorType`` "DEVICE Descriptor Type" (1, Table
+    9-5); Table 9-10: ``bDescriptorType`` "CONFIGURATION Descriptor
+    Type" (2), ``wTotalLength`` "Total length of data returned for this
+    configuration. Includes the combined length of all descriptors
+    (configuration, interface, endpoint, and class- or vendor-specific)
+    returned for this configuration."  NuttX ``usbhost.rst``:
+    ``descriptors`` is "the device descriptor followed by the complete
+    configuration descriptor of the active configuration".
+
+    PASS: for every boot device, the file is 18 bytes of device
+    descriptor with the model's IDs, then ``wTotalLength`` bytes of
+    descriptors whose lengths add up to it, with one interface
+    descriptor (type 4) of the model's class.
+    """
+    for dev in cold.values():
+        data = _descriptors(f"/proc/usb/{BUS}-{_devpath(dev)}/descriptors")
+        assert data[:2] == bytes([18, 1]), data.hex()
+        assert (_le16(data, 8), _le16(data, 10), _le16(data, 12)) == (
+            dev.model.vid,
+            dev.model.pid,
+            dev.model.bcd_device,
+        ), data.hex()
+        cfg = data[18:]
+        assert cfg[1] == 2 and len(cfg) == _le16(cfg, 2), data.hex()
+        off, ifaces = 0, []
+        while off < len(cfg):
+            assert cfg[off] >= 2, f"descriptor length 0 at {off}"
+            if cfg[off + 1] == 4:
+                ifaces.append(cfg[off + 5])
+            off += cfg[off]
+        assert off == len(cfg), data.hex()
+        assert ifaces == [dev.model.if_class], data.hex()
+
+
+@PROC_USB
+def test_usb_proc_usb_read_only(cold: Dict[str, QemuDev]) -> None:
+    """The attribute files cannot be written.
+
+    The attributes are read-only files (``-r--r--r--``) that show what
+    the device reported.
+
+    PASS: ``echo 0 > .../idVendor`` fails and the value is unchanged.
+    """
+    dev = cold["kbd0"]
+    path = f"/proc/usb/{BUS}-{_devpath(dev)}/idVendor"
+    rc, out = _status(f"echo 0 > {path}")
+    assert rc != 0, out
+    assert _out_lines(f"cat {path}") == [f"{dev.model.vid:04x}"]
+
+
+@LSUSB
+def test_usb_lsusb_list(cold: Dict[str, QemuDev]) -> None:
+    """``lsusb`` lists every device once, in bus and device order.
+
+    NuttX ``lsusb`` documentation: "lists the devices attached to the
+    USB host stack", one ``Bus BBB Device DDD: ID vvvv:pppp`` line per
+    device followed by its manufacturer and product strings.
+
+    PASS: exit status 0 and exactly one line per boot device, with the
+    address QEMU shows, the model's IDs and strings, sorted by device
+    number.
+    """
+    rc, lines = _lsusb()
+    assert rc == 0, lines
+    assert lines == [_lsusb_line(d) for d in _by_addr(cold)]
+
+
+#: A device and the keyboard's address -> whether the options select it
+Pick = Callable[[QemuDev, int], bool]
+
+
+def _filter_cases() -> List[Any]:
+    """Return the ``lsusb -s`` / ``-d`` cases.
+
+    Each case is the options, ``{bus}`` and ``{addr}`` standing for the
+    bus and the keyboard's address, and which devices they select.
+
+    :return: ``pytest.param`` list
+    """
+    kbd = MODELS["usb-kbd"]
+    ser = MODELS["usb-serial"]
+    cases: List[Tuple[str, Pick, str]] = [
+        (
+            f"-d {kbd.vid:04x}:{kbd.pid:04x}",
+            lambda d, a: (d.model.vid, d.model.pid) == (kbd.vid, kbd.pid),
+            "vendor-product",
+        ),
+        (f"-d {ser.vid:04x}:", lambda d, a: d.model.vid == ser.vid, "vendor"),
+        (f"-d :{kbd.pid:04x}", lambda d, a: d.model.pid == kbd.pid, "product"),
+        ("-d ffff:ffff", lambda d, a: False, "id-none"),
+        ("-s {bus}:", lambda d, a: True, "bus"),
+        ("-s 2:", lambda d, a: False, "bus-none"),
+        ("-s {bus}:{addr}", lambda d, a: d.addr == a, "bus-device"),
+        ("-s :{addr}", lambda d, a: d.addr == a, "device"),
+        ("-s {addr}", lambda d, a: d.addr == a, "device-no-colon"),
+        ("-s 127", lambda d, a: False, "device-none"),
+        (f"-s :{{addr}} -d {ser.vid:04x}:", lambda d, a: False, "both-none"),
+    ]
+    return [pytest.param(args, pick, id=name) for args, pick, name in cases]
+
+
+@LSUSB
+@pytest.mark.parametrize("args,pick", _filter_cases())
+def test_usb_lsusb_filter(
+    cold: Dict[str, QemuDev], args: str, pick: Pick
+) -> None:
+    """``-s`` and ``-d`` select devices by number and by ID.
+
+    NuttX ``lsusb`` documentation: "``-s [[bus]:][devnum]`` Show only
+    the devices with this bus and/or device number, in decimal. A
+    number without a colon is a device number."; "``-d
+    vendor:[product]`` Show only the devices with this vendor and/or
+    product ID, in hexadecimal."; "The exit status is 1 when ``-s`` or
+    ``-d`` match no device".
+
+    PASS: the lines are those of ``test_usb_lsusb_list`` for the
+    selected devices, the exit status is 0 if any is selected, else 1.
+    """
+    addr = cold["kbd0"].addr
+    rc, lines = _lsusb(args.format(bus=BUS, addr=addr))
+    want = [_lsusb_line(d) for d in _by_addr(cold) if pick(d, addr)]
+    assert (rc, lines) == (0 if want else 1, want)
+
+
+@LSUSB
+@pytest.mark.parametrize("args", ["-d 0627", "-d xyz:1", "-s x:1", "-s 1:x"])
+def test_usb_lsusb_bad_argument(cold: Dict[str, QemuDev], args: str) -> None:
+    """A malformed ``-s`` or ``-d`` argument is an error.
+
+    NuttX ``lsusb`` documentation: "The exit status is 1 ... when an
+    argument is malformed".
+
+    PASS: exit status 1 and no device line.
+    """
+    assert _lsusb(args) == (1, [])
+
+
+def _verbose_fields(dev: QemuDev, strings: bool) -> List[str]:
+    """Return ``lsusb -v`` field patterns for a device.
+
+    :param dev: QEMU's view of the device
+    :param strings: whether the string descriptors are known
+    :return: regular expressions, one per decoded field line
+    """
+    bcd_usb, mps0 = dev.model.speeds[dev.speed]
+    bcd_dev = dev.model.bcd_device
+    mfr = f" {MANUFACTURER}" if strings else ""
+    product = f" {re.escape(dev.model.product)}" if strings else ""
+    return [
+        r"Device Descriptor:",
+        r"bLength +18",
+        rf"bcdUSB +{bcd_usb >> 8:x}\.{bcd_usb & 0xFF:02x}",
+        rf"bDeviceClass +{dev.model.dev_class}\b",
+        rf"bMaxPacketSize0 +{mps0}",
+        rf"idVendor +0x{dev.model.vid:04x}",
+        rf"idProduct +0x{dev.model.pid:04x}",
+        rf"bcdDevice +{bcd_dev >> 8:x}\.{bcd_dev & 0xFF:02x}",
+        rf"iManufacturer +\d+{mfr}",
+        rf"iProduct +\d+{product}",
+        r"bNumConfigurations +1",
+        r"Configuration Descriptor:",
+        r"bNumInterfaces +1",
+        r"bConfigurationValue +1",
+        rf"bmAttributes +0x{dev.model.cfg_attr:02x}",
+        rf"MaxPower +{dev.model.max_power * 2}mA",
+        r"Interface Descriptor:",
+        rf"bInterfaceClass +{dev.model.if_class}\b",
+        r"Endpoint Descriptor:",
+    ]
+
+
+def _check_verbose(out: str, dev: QemuDev, strings: bool = True) -> None:
+    """Check that decoded descriptor fields are in ``lsusb`` output.
+
+    :param out: output of ``lsusb -v`` or ``-D``
+    :param dev: QEMU's view of the device
+    :param strings: whether the strings must be shown with their indexes
+    """
+    text = out.replace("\r", "")
+    for field in _verbose_fields(dev, strings):
+        assert re.search(rf"^ *{field}(?:\s.*)?$", text, re.MULTILINE), field
+
+
+@LSUSB
+@pytest.mark.parametrize("dev_id", list(COLD_DEVICES))
+def test_usb_lsusb_verbose(cold: Dict[str, QemuDev], dev_id: str) -> None:
+    """``lsusb -v`` decodes the descriptors of the device.
+
+    NuttX ``lsusb`` documentation: "``-v`` Decode the device,
+    configuration, interface association, interface and endpoint
+    descriptors"; field names of USB 2.0 Tables 9-8, 9-10, 9-12 and
+    9-13; 9.6.1: "The value of the bcdUSB field is 0xJJMN for version
+    JJ.M.N"; Table 9-10 ``bMaxPower``: "Expressed in 2 mA units (i.e.,
+    50 = 100 mA)".
+
+    PASS: ``lsusb -v -s :<addr>`` prints the device's line, then its
+    device, configuration, interface and endpoint descriptors with the
+    model's values.
+    """
+    dev = cold[dev_id]
+    rc, out = _status(f"lsusb -v -s :{dev.addr}", timeout=60)
+    assert rc == 0, out
+    assert _lsusb_line(dev) in out, out
+    _check_verbose(out, dev)
+
+
+@LSUSB
+def test_usb_lsusb_descriptor_file(cold: Dict[str, QemuDev]) -> None:
+    """``lsusb -D`` decodes a descriptors file or a copy of one.
+
+    NuttX ``lsusb`` documentation: "``-D file`` Decode a descriptors
+    file, either ``/proc/usb/<bus>-<devpath>/descriptors`` or a copy of
+    one. Implies ``-v``."; "The exit status is 1 ... when a descriptors
+    file cannot be decoded."
+
+    PASS: the keyboard's file decodes to its descriptors and strings,
+    its copy on ``/tmp`` to its descriptors (a copy has no strings);
+    the first 20 bytes alone, and a missing file, give exit status 1.
+    """
+    dev = cold["kbd0"]
+    src = f"/proc/usb/{BUS}-{_devpath(dev)}/descriptors"
+    rc, out = _status(f"cp {src} /tmp/tl-desc.bin")
+    assert rc == 0, out
+    rc, out = _status(
+        "dd if=/tmp/tl-desc.bin of=/tmp/tl-short.bin bs=20 count=1"
+    )
+    assert rc == 0, out
+    try:
+        ident = f"Device: ID {dev.model.vid:04x}:{dev.model.pid:04x}"
+        for path, strings in ((src, True), ("/tmp/tl-desc.bin", False)):
+            rc, out = _status(f"lsusb -D {path}", timeout=60)
+            assert rc == 0, out
+            assert ident in out, out
+            _check_verbose(out, dev, strings)
+        for path in ("/tmp/tl-short.bin", "/tmp/tl-none.bin"):
+            rc, out = _status(f"lsusb -D {path}")
+            assert rc == 1, out
+    finally:
+        _run("rm /tmp/tl-desc.bin")
+        _run("rm /tmp/tl-short.bin")
+
+
+@LSUSB
+@pytest.mark.parametrize("args,status", [("-h", 0), ("-V", 0), ("-q", 1)])
+def test_usb_lsusb_usage(args: str, status: int) -> None:
+    """``-h`` and ``-V`` succeed, an unknown option fails.
+
+    NuttX ``lsusb`` documentation: "``-V``, ``-h`` Show the version or
+    the usage."
+
+    PASS: exit status 0 for ``-h`` and ``-V``, 1 for ``-q``; no device
+    line.
+    """
+    assert _lsusb(args) == (status, [])
+
+
+def _tree_line(dev: QemuDev, depth: int) -> str:
+    """Return the ``lsusb -t`` line of a device with one interface.
+
+    :param dev: QEMU's view of the device
+    :param depth: hubs between the device and the root hub
+    :return: ``|__ Port P: Dev D, If 0, Class=<name>, <speed>M``
+    """
+    port = _devpath(dev).rsplit(".", 1)[-1]
+    return (
+        f"{' ' * (4 + 4 * depth)}|__ Port {port}: Dev {dev.addr}, If 0, "
+        f"Class={CLASS_NAMES[dev.model.if_class]}, {dev.speed}M"
+    )
+
+
+def _tree(devs: Dict[str, QemuDev], parent: str = "") -> List[str]:
+    """Return the ``lsusb -t`` lines of devices under a port path.
+
+    :param devs: QEMU's view of the devices
+    :param parent: controller port path of the hub, empty for the root
+    :return: lines in device number order, each hub's devices after it
+    """
+    depth = parent.count(".") + 1 if parent else 0
+    lines = []
+    for dev in _by_addr(devs):
+        path = _devpath(dev)
+        head, _, _ = path.rpartition(".")
+        if head == parent:
+            lines.append(_tree_line(dev, depth))
+            lines += _tree(devs, path)
+    return lines
+
+
+def _check_tree(qmp: Qmp, models: Dict[str, str]) -> Dict[str, QemuDev]:
+    """Check ``lsusb -t`` against QEMU's view of the devices.
+
+    :param qmp: QMP connection
+    :param models: QEMU device id -> model name of every device
+    :return: device id -> QEMU's view of it
+    """
+    devs = _settle(qmp, models)
+    rc, out = _status("lsusb -t")
+    assert rc == 0, out
+    lines = [
+        ln.rstrip()
+        for ln in out.replace("\r", "").split("\n")
+        if "|__ " in ln or ln.startswith("/:")
+    ]
+    assert lines == [f"/:  Bus {BUS:03d}"] + _tree(devs), out
+    return devs
+
+
+@LSUSB
+def test_usb_lsusb_tree_hub(qmp: Qmp, usb: Usb) -> None:
+    """A disk behind the hub is listed under the hub's port.
+
+    USB 2.0 11.24.2.2: "The port number must be a valid port number for
+    that hub, greater than zero."  NuttX ``usbhost.rst``: devpath is
+    "the dot-separated path of port numbers from the root hub"; NuttX
+    ``lsusb`` documentation: "``-t`` Show the device tree: bus, then
+    the hubs and the devices on their ports, one line per interface."
+
+    A disk with serial number ``tl-hub-disk`` is plugged into hub port
+    3.  PASS: ``/proc/usb`` has ``<bus>-<hub path>.3`` with the disk's
+    descriptor values and serial number, ``lsusb -t`` shows the disk
+    indented under the hub, and both go away on unplug.
+    """
+    usb.plug_disk(
+        "tdisk", HUB_PORTS[2], _image("tdisk", 1 << 20), serial="tl-hub-disk"
+    )
+    devs = _check_tree(qmp, dict(COLD_DEVICES, tdisk="usb-storage"))
+    _check_attrs(devs["tdisk"], "tl-hub-disk")
+    usb.unplug("tdisk")
+    _check_tree(qmp, COLD_DEVICES)
+
+
+@LSUSB
+@pytest.mark.parametrize(
+    "driver,port",
+    [("usb-kbd", ROOT_PORTS[1]), ("usb-storage", ROOT_PORTS[2])],
+    ids=["kbd", "disk"],
+)
+def test_usb_proc_usb_hotplug(
+    qmp: Qmp, usb: Usb, driver: str, port: str
+) -> None:
+    """A device is listed while attached, and its successor after it.
+
+    NuttX ``usbhost.rst``: "A directory appears once the device is
+    configured and is removed when its address is released"; USB 2.0
+    Table 9-8: ``iSerialNumber`` "Index of string descriptor describing
+    the device's serial number".
+
+    The device is plugged into a free root port (USB 2 for the
+    keyboard, SuperSpeed for the disk) twice, with a different serial
+    number each time.  PASS: each time ``/proc/usb`` and ``lsusb`` show
+    it with QEMU's address, port and speed and the serial number it was
+    given, and after each unplug neither shows it and reading its
+    attribute fails.
+    """
+    for cycle, serial in enumerate(("tl-Serial-0001", "tl-Serial-0002")):
+        dev_id = f"hp{cycle}"
+        if driver == "usb-storage":
+            usb.plug_disk(dev_id, port, _image(dev_id, 1 << 20), serial=serial)
+        else:
+            usb.plug(driver, dev_id, port, serial=serial)
+        devs = _settle(qmp, dict(COLD_DEVICES, **{dev_id: driver}))
+        _check_attrs(devs[dev_id], serial)
+        assert _lsusb() == (0, [_lsusb_line(d) for d in _by_addr(devs)])
+        usb.unplug(dev_id)
+        boot = _settle(qmp, COLD_DEVICES)
+        name = f"{BUS}-{_devpath(devs[dev_id])}"
+        rc, out = _status(f"cat /proc/usb/{name}/idVendor")
+        assert rc != 0, out
+        assert _lsusb() == (0, [_lsusb_line(d) for d in _by_addr(boot)])
+
+
+@LSUSB
+def test_usb_proc_usb_hub_unplug(qmp: Qmp, usb: Usb) -> None:
+    """Unplugging a hub removes it and the devices behind it.
+
+    NuttX ``usbhost.rst``: "A directory appears once the device is
+    configured and is removed when its address is released".
+
+    A second 4-port hub goes on a free root port with a disk on its
+    port 1, then the hub is unplugged.  PASS: both are listed while
+    attached (``lsusb -t`` nests the disk under the hub); afterwards
+    ``/proc/usb`` and ``lsusb -t`` show only the boot devices.
+    """
+    usb.plug("usb-hub", "thub", ROOT_PORTS[3], ports=4)
+    _settle(qmp, dict(COLD_DEVICES, thub="usb-hub"))
+    usb.plug_disk("thdisk", f"{ROOT_PORTS[3]}.1", _image("thdisk", 1 << 20))
+    _check_tree(qmp, dict(COLD_DEVICES, thub="usb-hub", thdisk="usb-storage"))
+    usb.unplug("thub")
+    usb.forget("thdisk")
+    _check_tree(qmp, COLD_DEVICES)
 
 
 @pytest.mark.parametrize("block", [512, 4096])

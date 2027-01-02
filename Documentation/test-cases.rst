@@ -2529,6 +2529,9 @@ Expectations from USB 2.0 (9.1.1, 11.23.2.1), xHCI 1.2 (4.3), USB MSC
 BOT 1.0 with SBC-3 READ CAPACITY(10)/READ(10)/WRITE(10), HID 1.11
 boot reports with the HID Usage Tables keyboard page, and NuttX
 ``keyboard.h`` / ``HIDMOUSE_XSCALE`` for the reported events.
+``/proc/usb`` and ``lsusb`` against USB 2.0 (9.4.6, Tables 9-8 and
+9-10, 11.24.2.2) and their NuttX documentation; reference values from
+QEMU's ``info usb`` and the descriptors of its device models.
 
 .. list-table::
    :header-rows: 1
@@ -2539,6 +2542,40 @@ boot reports with the HID Usage Tables keyboard page, and NuttX
    * - ``test_usb_cold_plug_nodes``
      - Keyboard, mouse and FT232R on root ports at boot give
        ``/dev/kbda``, ``/dev/mouse0`` and ``/dev/ttyUSB0``.
+   * - ``test_usb_proc_usb_attributes``
+     - Each boot device has ``/proc/usb/<bus>-<devpath>`` with QEMU's
+       address, port path and speed and its model's descriptor values.
+   * - ``test_usb_proc_usb_descriptors``
+     - ``descriptors`` is the 18-byte device descriptor, then
+       ``wTotalLength`` bytes of configuration with the model's
+       interface class.
+   * - ``test_usb_proc_usb_read_only``
+     - Writing ``idVendor`` fails and leaves it unchanged.
+   * - ``test_usb_lsusb_list``
+     - One ``Bus BBB Device DDD: ID vvvv:pppp`` line per boot device,
+       in device order, with its strings.
+   * - ``test_usb_lsusb_filter``
+     - ``-d`` by vendor and/or product, ``-s`` by bus and/or device,
+       combined: the selected lines; exit status 1 if none.
+   * - ``test_usb_lsusb_bad_argument``
+     - A malformed ``-d`` or ``-s`` argument: exit status 1.
+   * - ``test_usb_lsusb_verbose``
+     - ``lsusb -v`` decodes each boot device's device, configuration,
+       interface and endpoint descriptors.
+   * - ``test_usb_lsusb_descriptor_file``
+     - ``lsusb -D`` decodes a ``descriptors`` file and its copy; a
+       truncated copy or a missing file: exit status 1.
+   * - ``test_usb_lsusb_usage``
+     - ``-h`` and ``-V``: exit status 0; an unknown option: 1.
+   * - ``test_usb_lsusb_tree_hub``
+     - A disk on hub port 3 is ``<bus>-<hub>.3`` and nested under the
+       hub in ``lsusb -t``; both go away on unplug.
+   * - ``test_usb_proc_usb_hotplug``
+     - A keyboard (USB 2 port) or disk (SuperSpeed port) plugged in
+       twice with a new serial number: listed with it each time, gone
+       after each unplug.
+   * - ``test_usb_proc_usb_hub_unplug``
+     - Unplugging a hub with a disk behind it removes both.
    * - ``test_usb_msc_capacity``
      - A hotplugged 6 MiB disk with 512- or 4096-byte logical blocks:
        ``stat()`` and ``fstat()`` of ``/dev/sd<x>`` give 6 MiB; the

@@ -1878,8 +1878,9 @@ Disks are ``usb-storage`` on raw images under ``build/usb``, written
 and checked by the host. Defconfigs
 ``boards/<arch>/<chip>/<board>/configs/usb-xhci``: ``USBHOST_HUB``,
 ``USBHOST_MSC``, ``USBHOST_HIDKBD``, ``USBHOST_HIDMOUSE``,
-``USBHOST_FT232R``, ``FS_FAT``, ``SCHED_LPNTHREADS=2``, ``fstl``,
-``sertl``, ``usbtl``.
+``USBHOST_FT232R``, ``USBHOST_PROCFS`` (``/proc/usb``),
+``SYSTEM_LSUSB``, ``FS_FAT``, ``FS_TMPFS``, ``SCHED_LPNTHREADS=2``,
+``fstl``, ``sertl``, ``usbtl``.
 
 Hardware sessions
 -----------------
