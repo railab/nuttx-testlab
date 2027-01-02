@@ -1821,6 +1821,21 @@ QEMU runs ``-object cryptodev-backend-builtin`` and
 a QMP socket; defconfigs ``configs/virtio-crypto``
 (``DRIVERS_VIRTIO_CRYPTO``, ``CRYPTO_CRYPTODEV``, ``CRYPTO_SW_AES``).
 
+vhost-user RTC (virtio-rtc)
+---------------------------
+
+The ``virtio-rtc`` sessions run ``_vhost_user.py --device rtc --state P``
+as in the `vhost-user devices (i2c, gpio, spi, rpmb)`_ sessions, with one
+``vhost-user-device`` or ``vhost-user-device-pci`` (``virtio-id=17``,
+``num_vqs=2``). The device takes its offered features, its clocks (type,
+capabilities, reading at start) and the status of its answers from a
+plan, which the ``plan`` control request writes to ``P`` and the next
+start of the wrapper reads once: a test saves a plan and reboots the
+node. Defconfigs ``configs/virtio-rtc`` (``DRIVERS_VIRTIO_RTC``,
+``RTC_EXTERNAL``, ``RTC_ALARM``). ``CONFIG_RTC`` needs an RTC of the
+chip: the PL031 on ``qemu-armv8a``, the CMOS RTC on ``qemu-intel64``;
+``rv-virt`` has none, so it has no ``virtio-rtc`` session.
+
 vhost-user devices (i2c, gpio, spi, rpmb)
 -----------------------------------------
 

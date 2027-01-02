@@ -120,6 +120,9 @@ sessions:
   - name: "qemu-armv8a-virtio-rpmb"
     confpath: ntfc/configs/qemu-armv8a/virtio-rpmb/config.yaml
     testpath: ntfc/tests/rpmb
+  - name: "qemu-armv8a-virtio-rtc"
+    confpath: ntfc/configs/qemu-armv8a/virtio-rtc/config.yaml
+    testpath: ntfc/tests/virtiortc
   - name: "qemu-armv8a-virtio-blk-rng"
     confpath: ntfc/configs/qemu-armv8a/virtio-blk-rng/config.yaml
     testpath: ntfc/tests/virtio

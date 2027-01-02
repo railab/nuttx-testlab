@@ -29,7 +29,8 @@ change the device state over the JSON-lines control socket ``C`` with
 
 Protocol: QEMU "Vhost-user Protocol" (docs/interop/vhost-user.rst) and
 the VIRTIO 1.3 split virtqueues. Devices: the VIRTIO 1.3 I2C adapter, GPIO,
-SPI controller and RPMB device sections.
+SPI controller and RPMB device sections, and the VIRTIO 1.4 RTC device
+section.
 """
 
 import argparse
@@ -46,6 +47,7 @@ import struct
 import subprocess
 import sys
 import threading
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 # vhost-user requests (front-end to back-end)
@@ -297,6 +299,8 @@ class Device:
         self.lock = threading.RLock()
         self.mem = Memory()
         self.log: List[Dict[str, Any]] = []
+        self.acked = 0
+        self.rings: List[int] = []
 
     def config(self) -> bytes:
         """Return the device configuration space.
@@ -674,6 +678,235 @@ class SpiDevice(Device):
         vq.push(chain, rx + b"\x00")
 
 
+class RtcDevice(Device):
+    """VIRTIO RTC device whose clocks the test chooses.
+
+    The offered features, the clocks and the status of the answers are a
+    plan: the ``plan`` control request saves one for the next start of
+    the wrapper, which reads it once (the set of clocks does not change
+    until device reset). A clock reads ``at`` nanoseconds when the
+    wrapper starts and then runs with the host's monotonic clock. An
+    answer with an injected status still carries the clock's data. Every
+    requestq request is logged with its layout checked, alarmq buffers
+    are kept. Alarms are stored but never expire: the driver sets none
+    without an RTC device node.
+    """
+
+    nqueues = 2
+
+    F_ALARM = 1 << 0
+    FLAG_ALARM_CAP = 1 << 0
+
+    S_OK = 0
+    S_EOPNOTSUPP = 2
+    S_ENODEV = 3
+    S_EINVAL = 4
+
+    READ = 0x0001
+    READ_CROSS = 0x0002
+    CFG = 0x1000
+    CLOCK_CAP = 0x1001
+    CROSS_CAP = 0x1002
+    READ_ALARM = 0x1003
+    SET_ALARM = 0x1004
+    SET_ALARM_ENABLED = 0x1005
+    ALARM_MSGS = (READ_ALARM, SET_ALARM, SET_ALARM_ENABLED)
+
+    #: msg_type: request size, reserved ranges, clock_id offset,
+    #: response size
+    LAYOUT: Dict[int, Tuple[int, Tuple[Tuple[int, int], ...], int, int]] = {
+        CFG: (8, ((2, 8),), -1, 16),
+        CLOCK_CAP: (16, ((2, 8), (10, 16)), 8, 16),
+        CROSS_CAP: (16, ((2, 8), (11, 16)), 8, 16),
+        READ: (16, ((2, 8), (10, 16)), 8, 16),
+        READ_CROSS: (16, ((2, 8), (11, 16)), 8, 24),
+        READ_ALARM: (16, ((2, 8), (10, 16)), 8, 24),
+        SET_ALARM: (24, ((2, 8), (19, 24)), 16, 8),
+        SET_ALARM_ENABLED: (16, ((2, 8), (11, 16)), 8, 8),
+    }
+
+    #: 2031-01-01 00:00:00 UTC
+    DEFAULT = {
+        "features": F_ALARM,
+        "clocks": [{"flags": FLAG_ALARM_CAP, "at": 1924992000 * 10**9}],
+    }
+
+    def __init__(self, state: Optional[str]) -> None:
+        """Start with the saved plan, or with one UTC clock and alarms.
+
+        :param state: plan file, read and removed
+        """
+        super().__init__()
+        self.state = state
+        plan: Dict[str, Any] = dict(self.DEFAULT)
+        if state and os.path.exists(state):
+            with open(state, encoding="utf-8") as f:
+                plan = json.load(f)
+            os.unlink(state)
+        self.features = plan.get("features", 0)
+        self.cfg_status = plan.get("cfg_status", self.S_OK)
+        self.fill = bytes([plan.get("fill", 0)])
+        self.clocks = [
+            {
+                "type": 0,
+                "smear": 0,
+                "flags": 0,
+                "cap_status": self.S_OK,
+                "read_status": self.S_OK,
+                **c,
+            }
+            for c in plan["clocks"]
+        ]
+        self.alarms = [[0, 0] for _ in self.clocks]
+        self.alarmbufs: List[Chain] = []
+        self.start = time.monotonic_ns()
+
+    def reset(self) -> None:
+        """Forget the alarmq buffers; alarms are retained."""
+        self.alarmbufs = []
+
+    def _reading(self, clock: Dict[str, Any]) -> int:
+        """Return a clock reading.
+
+        :param clock: clock of the plan
+        :return: nanoseconds, as the le64 ``clock_reading``
+        """
+        return (clock["at"] + time.monotonic_ns() - self.start) % (1 << 64)
+
+    def _alarm(self, kind: int, data: bytes, cid: int) -> Tuple[int, bytes]:
+        """Execute an alarm request.
+
+        :param kind: alarm message type
+        :param data: request
+        :param cid: valid clock id
+        :return: status, response body
+        """
+        clock, alarm = self.clocks[cid], self.alarms[cid]
+        if not (
+            self.acked & self.F_ALARM and clock["flags"] & self.FLAG_ALARM_CAP
+        ):
+            return self.S_ENODEV, b""
+        if kind == self.READ_ALARM:
+            return self.S_OK, struct.pack("<QB", *alarm) + self.fill * 7
+        if kind == self.SET_ALARM:
+            (alarm[0],) = struct.unpack_from("<Q", data, 8)
+        alarm[1] = data[18 if kind == self.SET_ALARM else 10] & 1
+        return self.S_OK, b""
+
+    def _answer(
+        self, kind: int, data: bytes, entry: Dict[str, Any]
+    ) -> Tuple[int, bytes]:
+        """Execute a request the device read-only buffer holds whole.
+
+        :param kind: message type
+        :param data: request
+        :param entry: log entry, gets ``clock_id``
+        :return: status, response body
+        """
+        if kind == self.CFG:
+            body = struct.pack("<H", len(self.clocks)) + self.fill * 6
+            return self.cfg_status, body
+        (cid,) = struct.unpack_from("<H", data, self.LAYOUT[kind][2])
+        entry["clock_id"] = cid
+        if cid >= len(self.clocks):
+            return self.S_ENODEV, b""
+        clock = self.clocks[cid]
+        if kind == self.CLOCK_CAP:
+            body = bytes([clock["type"], clock["smear"], clock["flags"]])
+            return clock["cap_status"], body + self.fill * 5
+        if kind == self.READ:
+            body = struct.pack("<Q", self._reading(clock))
+            return clock["read_status"], body
+        if kind in self.ALARM_MSGS:
+            return self._alarm(kind, data, cid)
+        if data[10] not in (0, 1):  # VIRTIO_RTC_COUNTER_ARM_VCT, _X86_TSC
+            return self.S_EOPNOTSUPP, b""
+        if kind == self.CROSS_CAP:
+            return self.S_OK, bytes(1) + self.fill * 7
+        return self.S_EOPNOTSUPP, b""  # no cross-timestamps
+
+    def request(self, vq: Virtqueue, chain: Chain) -> None:
+        """Answer a requestq request, or keep an alarmq buffer.
+
+        :param vq: queue the request came on
+        :param chain: request buffers
+        """
+        if vq.index == 1:
+            self.alarmbufs.append(chain)
+            return
+        data = vq.read(chain)
+        kind = struct.unpack_from("<H", data)[0] if len(data) >= 2 else -1
+        entry: Dict[str, Any] = {
+            "q": "req",
+            "msg_type": kind,
+            "rlen": len(data),
+            "wlen": chain.wlen(),
+        }
+        layout = self.LAYOUT.get(kind)
+        body = b""
+        if layout is None:
+            status = self.S_EOPNOTSUPP
+        elif len(data) < layout[0] or chain.wlen() < layout[3]:
+            status = self.S_EINVAL
+        else:
+            entry["reserved_zero"] = not any(
+                any(data[a:b]) for a, b in layout[1]
+            )
+            status, body = self._answer(kind, data, entry)
+        entry["status"] = status
+        self.log.append(entry)
+        resp = bytes([status]) + self.fill * 7 + body
+        vq.push(chain, resp[: chain.wlen()])
+
+    def _op_plan(self, msg: Dict[str, Any]) -> None:
+        """Save the plan for the next start of the wrapper.
+
+        :param msg: ``features``, ``clocks`` (``type``, ``smear``,
+            ``flags``, ``at``, ``cap_status``, ``read_status`` each),
+            ``cfg_status`` and the ``fill`` byte of reserved fields
+        """
+        assert self.state, "no --state"
+        plan = {k: v for k, v in msg.items() if k != "op"}
+        with open(self.state, "w", encoding="utf-8") as f:
+            json.dump(plan, f)
+
+    def _op_now(self, msg: Dict[str, Any]) -> List[int]:
+        """Return the current reading of every clock.
+
+        :param msg: unused
+        :return: nanoseconds
+        """
+        return [self._reading(c) for c in self.clocks]
+
+    def _op_state(self, msg: Dict[str, Any]) -> Dict[str, Any]:
+        """Return the negotiated features, rings and alarmq buffers.
+
+        :param msg: unused
+        :return: state, with the number of alarmq buffers, the smallest
+            one and the number with a device-readable part
+        """
+        bufs = self.alarmbufs
+        return {
+            "acked": self.acked,
+            "rings": self.rings,
+            "alarmbufs": len(bufs),
+            "alarmmin": min((c.wlen() for c in bufs), default=0),
+            "alarmreadable": sum(bool(c.readable) for c in bufs),
+        }
+
+    def control(self, msg: Dict[str, Any]) -> Any:
+        """Save a plan or read the device state.
+
+        :param msg: ``{"op": name, ...}`` for one of the ``_op_*``
+            methods, or a base class request
+        :return: result of the operation
+        """
+        handler = getattr(self, "_op_" + msg["op"], None)
+        if handler is not None:
+            return handler(msg)
+        return super().control(msg)
+
+
 class RpmbDevice(Device):
     """VIRTIO RPMB device with 256 KiB of 256-byte half sectors.
 
@@ -915,6 +1148,8 @@ class Backend:
             vq.last_avail = vq.used_idx = num
         elif req == SET_VRING_ADDR:
             vq.desc, vq.used, vq.avail = struct.unpack_from("<QQQ", payload, 8)
+            if index not in self.dev.rings:
+                self.dev.rings.append(index)
 
     def _handle(
         self, conn: socket.socket, req: int, payload: bytes, fds: List[int]
@@ -930,6 +1165,9 @@ class Backend:
         if req == GET_FEATURES:
             feat = VIRTIO_F_VERSION_1 | F_PROTOCOL_FEATURES | dev.features
             self._reply(conn, req, struct.pack("<Q", feat))
+        elif req == SET_FEATURES:
+            with dev.lock:
+                (dev.acked,) = struct.unpack_from("<Q", payload)
         elif req == GET_PROTOCOL_FEATURES:
             feat = PROTOCOL_F_MQ | PROTOCOL_F_CONFIG
             self._reply(conn, req, struct.pack("<Q", feat))
@@ -1021,6 +1259,8 @@ def _make_device(args: argparse.Namespace) -> Device:
         return GpioDevice(8, [f"tl-line{i}" for i in range(8)])
     if args.device == "rpmb":
         return RpmbDevice()
+    if args.device == "rtc":
+        return RtcDevice(args.state)
     return SpiDevice(2)
 
 
@@ -1030,9 +1270,12 @@ def main() -> int:
     :return: QEMU exit status
     """
     parser = argparse.ArgumentParser()
-    parser.add_argument("--device", choices=("i2c", "gpio", "spi", "rpmb"))
+    parser.add_argument(
+        "--device", choices=("i2c", "gpio", "spi", "rpmb", "rtc")
+    )
     parser.add_argument("--socket", required=True)
     parser.add_argument("--ctl", required=True)
+    parser.add_argument("--state", help="rtc: plan for this start")
     parser.add_argument("qemu", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     for path in (args.socket, args.ctl):

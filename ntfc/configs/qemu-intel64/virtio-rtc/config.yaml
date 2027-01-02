@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config:
+  cwd: './external'
+  build_dir: './build/qemu-intel64/virtio-rtc'
+
+product:
+  name: "qemu-intel64-virtio-rtc"
+  cores:
+    core0:
+      name: 'main'
+      device: 'qemu'
+      line_buffered: true
+      exec_path: 'python3'
+      exec_args: 'ntfc/tests/_vhost_user.py --device rtc
+                 --socket /tmp/tl-vu-qemu-intel64-rtc.sock --ctl /tmp/tl-vu-qemu-intel64-rtc.ctl
+                 --state /tmp/tl-vu-qemu-intel64-rtc.json
+                 -- qemu-system-x86_64
+                 -m 1G -cpu host -enable-kvm -nographic -serial mon:stdio
+                 -machine memory-backend=mem
+                 -object memory-backend-memfd,id=mem,size=1G,share=on
+                 -chardev socket,id=vu,path=/tmp/tl-vu-qemu-intel64-rtc.sock
+                 -device vhost-user-device-pci,chardev=vu,virtio-id=17,num_vqs=2
+                 -kernel $IMAGE_ELF'
+      defconfig: '../../boards/x86_64/qemu/qemu-intel64/configs/virtio-rtc'

@@ -3005,6 +3005,52 @@ QMP ``screendump``. Sessions ``qemu-armv8a-virtio-gpu`` and
      - ``FBIOPAN_DISPLAY`` to the second frame shows its blue fill,
        back to 0 shows the first frame again.
 
+``virtiortc`` module
+--------------------
+
+Source: ``ntfc/tests/virtiortc/test_virtio_rtc.py``. One node with a
+VIRTIO RTC device served by ``_vhost_user.py`` (see :doc:`architecture`);
+each test gives the device a plan (features, clocks, answer status) and
+reboots the node. The system time (``date +%s``) comes from a clock when
+it is within 5 s of the clock's reading. Clocks start years apart:
+UTC-like 2031, TAI 2032, monotonic 2033, others 2035. Sessions:
+``qemu-armv8a-virtio-rtc`` and ``qemu-intel64-virtio-rtc`` (PCI device).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Test
+     - PASS criterion
+   * - ``test_virtio_rtc_alarmq``
+     - ``alarm``: ``VIRTIO_RTC_F_ALARM`` accepted, the alarmq set up
+       with buffers that are all device-writable and at least 16 bytes.
+       ``no-alarm``: not accepted, no alarmq.
+   * - ``test_virtio_rtc_requests``
+     - Every request has zero reserved fields, room for its response and
+       the answer OK.
+   * - ``test_virtio_rtc_time``
+     - ``utc``, ``utc-smeared``, ``utc-maybe-smeared``: the only clock is
+       read and gives the system time.
+   * - ``test_virtio_rtc_clock_choice``
+     - TAI, monotonic and vendor clocks next to one UTC clock: only the
+       UTC clock is read and gives the system time; every clock id is
+       below the number of clocks.
+   * - ``test_virtio_rtc_no_utc_clock``
+     - No clock, or only a TAI, monotonic or vendor clock: no clock id
+       at or above the number of clocks, the system time comes from no
+       clock.
+   * - ``test_virtio_rtc_error_status``
+     - Each failed status for the configuration (no further request),
+       the capabilities of clock 0 of two UTC clocks (only clock 1 read,
+       system time from it) or the only reading (system time not from
+       it).
+   * - ``test_virtio_rtc_reserved_ignored``
+     - Reserved bytes 0xff and all ``flags`` bits set: the system time
+       still comes from the clock.
+   * - ``test_virtio_rtc_time_range``
+     - A clock reading January 1, 2300 gives that system time.
+
 ``i2c``, ``gpio``, ``spi`` and ``rpmb`` modules
 -----------------------------------------------
 
